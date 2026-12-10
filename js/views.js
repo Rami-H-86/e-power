@@ -106,7 +106,8 @@
         if (tot.hasKwh) parts.push(t('site.kwh', { kwh: fmt(tot.kwh, 0) }));
         head = '<div class="site-head"><span class="site-name"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-5.8-7-11a7 7 0 0114 0c0 5.2-7 11-7 11z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>' +
           esc(site || t('site.none')) + '</span>' +
-          (units.length > 1 || site ? '<span class="site-totals">' + parts.map(esc).join('<span class="sep">·</span>') + '</span>' : '') + '</div>';
+          (units.length > 1 || site ? '<span class="site-totals">' + parts.map(esc).join('<span class="sep">·</span>') + '</span>' : '') +
+          (units.length > 1 ? '<span class="site-period" data-site-period="' + esc(site) + '"></span>' : '') + '</div>';
       }
       return '<section class="site-group">' + head + '<ul class="unit-list gen-list">' + units.map(function (u, i) {
         var snap = snaps[i];
@@ -125,7 +126,7 @@
           ? '<span class="num">' + esc(fmt(snap.roles.fuelPct, 0)) + '% ' + esc(t('list.fuelLevel')) + '</span>'
           : snap.roles.fuelRate != null ? '<span class="num">' + esc(fmt(snap.roles.fuelRate, 1)) + ' L/h</span>' : '<span></span>';
         return '<li><button class="gen-row" data-open="' + u.id + '">' + ctx.led(comms) +
-          '<span class="gen-name">' + esc(u.name) + '</span>' +
+          '<span class="gen-name"><span class="gn">' + esc(u.name) + '</span><span class="gen-period" data-gp="' + u.id + '"></span></span>' +
           '<span class="gen-run">' + runChip(ctx, snap, comms) + '</span>' +
           '<span class="gen-load">' + loadCell + '</span>' +
           '<span class="gen-fuel">' + fuel + '</span>' +
@@ -137,24 +138,177 @@
     list.querySelectorAll('[data-open]').forEach(function (b) {
       b.addEventListener('click', function () { ctx.go('#gen-' + b.dataset.open); });
     });
+    listView = { list: list, ctx: ctx, groups: groups };
+    paintListPeriod();
+  }
+
+  // ---------- period figures ----------
+  var P = window.Period;
+  var listView = null;
+
+  function clearPeriod(state) { state.periodRes = {}; P.clear(); }
+
+  /** The chosen period as { from, to }. Open periods (today, this week…) move forward every 5 minutes. */
+  function currentRange(state) {
+    var p = state.period || (state.period = { key: 'today', custom: {} });
+    var ws = M.weekStart(state.units);
+    var sig = p.key + '|' + ws + '|' + (p.custom.from || '') + '|' + (p.custom.to || '');
+    var pr = state.periodRange;
+    if (!pr || pr.sig !== sig || (Date.now() - pr.at > 5 * 60 * 1000 && pr.r.to > Date.now() / 1000 - 3600)) {
+      state.periodRange = pr = { sig: sig, at: Date.now(), r: P.range(p.key, ws, p.custom) };
+    }
+    return pr.r;
+  }
+
+  /** Stored result for one generator and the current period; starts loading it when missing. */
+  function periodEntry(ctx, u, mode, onDone) {
+    var state = ctx.state;
+    if (!u.setup) return { status: 'none' };
+    var r = currentRange(state);
+    var store = state.periodRes || (state.periodRes = {});
+    var base = u.id + ':' + r.from + ':' + r.to;
+    if (mode === 'totals' && store[base + ':full'] && store[base + ':full'].status === 'ok') return store[base + ':full'];
+    var key = base + ':' + mode;
+    if (store[key] && (store[key].status !== 'error' || Date.now() - store[key].at < 60000)) return store[key];
+    var entry = store[key] = { status: 'loading', at: Date.now() };
+    P.load(ctx.api, u, r, mode).then(function (res) {
+      entry.status = 'ok'; entry.res = res;
+    }, function (e) {
+      if (e && e.kind === 'session') { ctx.showError(e); return; }
+      entry.status = 'error'; entry.err = e; entry.at = Date.now();
+    }).then(function () { if (state.periodRes === store && onDone) onDone(); });
+    return entry;
+  }
+
+  function paintListPeriod() {
+    if (!listView || !listView.list.isConnected) return;
+    var ctx = listView.ctx, esc = ctx.esc, t = ctx.t, list = listView.list;
+    var label = t('period.' + ctx.state.period.key);
+    Object.keys(listView.groups).forEach(function (site) {
+      var units = listView.groups[site];
+      var entries = units.map(function (u) {
+        var e = periodEntry(ctx, u, 'totals', paintListPeriod);
+        var el = list.querySelector('[data-gp="' + u.id + '"]');
+        if (el) el.innerHTML = rowPeriodText(ctx, e, label);
+        return e;
+      });
+      var sp = list.querySelector('[data-site-period="' + (window.CSS && CSS.escape ? CSS.escape(site) : site) + '"]');
+      if (!sp) return;
+      var ok = entries.filter(function (e) { return e.status === 'ok'; });
+      if (entries.some(function (e) { return e.status === 'loading'; })) { sp.innerHTML = '<span class="pl">' + esc(label) + '</span>' + esc(t('period.loading')); return; }
+      if (!ok.length) { sp.innerHTML = ''; return; }
+      var tot = P.sum(ok.map(function (e) { return e.res; }));
+      sp.innerHTML = '<span class="pl">' + esc(label) + '</span>' + esc(t('period.siteLine', {
+        kwh: fmt(tot.kwh, 0), fuel: fmt(tot.fuel, 0), hours: fmt(tot.hours, 1), starts: tot.starts == null ? '—' : fmt(tot.starts, 0)
+      })) + (tot.lPerKwh != null ? '<span class="sep">·</span>' + esc(t('period.eff2', { x: fmt(tot.lPerKwh, 3) })) : '');
+    });
+  }
+
+  function rowPeriodText(ctx, e, label) {
+    var esc = ctx.esc, t = ctx.t;
+    if (e.status === 'none') return '';
+    if (e.status === 'loading') return '<span class="pl">' + esc(label) + '</span>' + esc(t('period.loading'));
+    if (e.status === 'error') return '<span class="pl">' + esc(label) + '</span>' + esc(e.err && e.err.kind === 'access' ? t('period.noRight') : t('period.failed'));
+    var r = e.res;
+    if (!r.count) return '<span class="pl">' + esc(label) + '</span>' + esc(t('period.noData'));
+    return '<span class="pl">' + esc(label) + '</span>' + esc(t('period.short', { kwh: fmt(r.kwh, 0), fuel: fmt(r.fuel, 0), hours: fmt(r.hours, 1) }));
+  }
+
+  /** Period picker: a select plus date fields for custom dates. Calls onChange when the period changes. */
+  function mountPicker(el, ctx, onChange) {
+    var state = ctx.state, esc = ctx.esc, t = ctx.t;
+    var p = state.period || (state.period = { key: 'today', custom: {} });
+    function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    var today = iso(new Date());
+    var r = currentRange(state);
+    el.innerHTML = '<div class="periodbar"><label class="psel"><span>' + esc(t('period.label')) + '</span><select data-pkey>' +
+      P.KEYS.map(function (k) { return '<option value="' + k + '"' + (k === p.key ? ' selected' : '') + '>' + esc(t('period.' + k)) + '</option>'; }).join('') +
+      '</select></label>' +
+      '<span class="pcustom"' + (p.key === 'custom' ? '' : ' hidden') + '>' +
+      '<label><span>' + esc(t('period.from')) + '</span><input type="date" data-pfrom max="' + today + '" value="' + esc(p.custom.from || '') + '"></label>' +
+      '<label><span>' + esc(t('period.to')) + '</span><input type="date" data-pto max="' + today + '" value="' + esc(p.custom.to || '') + '"></label>' +
+      '<button class="btn small" data-papply>' + esc(t('period.apply')) + '</button></span>' +
+      '<span class="prange">' + esc(I18N.rangeText(r.from, r.to)) + '</span></div>';
+    var sel = el.querySelector('[data-pkey]'), box = el.querySelector('.pcustom');
+    sel.addEventListener('change', function () {
+      p.key = sel.value;
+      if (p.key === 'custom') {
+        if (!p.custom.from) { var d = new Date(); d.setDate(1); p.custom.from = iso(d); p.custom.to = today; }
+        el.querySelector('[data-pfrom]').value = p.custom.from;
+        el.querySelector('[data-pto]').value = p.custom.to;
+        box.hidden = false;
+      } else box.hidden = true;
+      el.querySelector('.prange').textContent = I18N.rangeText(currentRange(state).from, currentRange(state).to);
+      onChange();
+    });
+    el.querySelector('[data-papply]').addEventListener('click', function () {
+      var a = el.querySelector('[data-pfrom]').value, b = el.querySelector('[data-pto]').value;
+      if (!a || !b) return;
+      if (a > b) { var x = a; a = b; b = x; }
+      p.custom = { from: a, to: b };
+      el.querySelector('.prange').textContent = I18N.rangeText(currentRange(state).from, currentRange(state).to);
+      onChange();
+    });
+  }
+
+  function chartWidth() {
+    var box = document.getElementById('detail');
+    return box && box.clientWidth ? box.clientWidth - 22 : 760;
+  }
+
+  function periodHtml(ctx, u, snap, redraw) {
+    var esc = ctx.esc, t = ctx.t, np = snap.np;
+    var bar = '<div id="dperiod-bar"></div>';
+    if (!snap.configured) return bar;
+    var e = periodEntry(ctx, u, 'full', redraw);
+    if (e.status === 'loading') return bar + '<div class="notice loading-note"><span class="spinner" aria-hidden="true"></span>' + esc(t('period.loading')) + '</div>';
+    if (e.status === 'error') return bar + '<div class="notice error-note">' + esc(e.err && e.err.kind === 'access' ? t('period.noRight') : t('period.failed') + ': ' + ctx.errorMessage(e.err)) + '</div>';
+    var r = e.res;
+    if (!r.count) return bar + '<div class="notice">' + esc(t('period.noData')) + '</div>';
+    function src(k) { return k === 'counter' ? t('period.fromCounter') : k === 'estimate' ? t('period.estimated') : k === 'state' ? t('period.fromState') : ''; }
+    function pctFoot(x) { return x != null ? t('period.ofRated', { pct: fmt(x, 0) }) : ''; }
+    var tiles = '<div class="tilerow">' +
+      tile(ctx, { label: t('period.energy'), value: r.kwh, unit: 'kWh', dec: 0, foot: src(r.kwhSource) }) +
+      tile(ctx, { label: t('period.fuel'), value: r.fuel, unit: 'L', dec: 0, foot: src(r.fuelSource) }) +
+      tile(ctx, { label: t('period.hours'), value: r.hours, unit: 'h', dec: 1, foot: r.hoursSource === 'counter' ? t('period.fromHourMeter') : src(r.hoursSource) }) +
+      tile(ctx, { label: t('period.starts'), value: r.starts, dec: 0, foot: t('period.startsFoot') }) +
+      tile(ctx, { label: t('period.eff'), value: r.lPerKwh, unit: 'L/kWh', dec: 3, foot: r.kwhPerL != null ? t('period.kwhPerL', { x: fmt(r.kwhPerL, 2) }) : '' }) +
+      tile(ctx, { label: t('period.avgLoad'), value: r.avgKw, unit: 'kW', dec: 0, foot: pctFoot(r.avgKwPct) }) +
+      tile(ctx, { label: t('period.peakKw'), value: r.peakKw, unit: 'kW', dec: 0, foot: pctFoot(r.peakKwPct) }) +
+      tile(ctx, { label: t('period.peakKva'), value: r.peakKva, unit: 'kVA', dec: 0, foot: pctFoot(r.peakKvaPct) }) +
+      '</div>';
+    function chartPanel(title, points, ref, refUnit) {
+      if (!points || points.length < 2) return '';
+      return '<div class="panel"><div class="phead"><h3>' + esc(title) + '</h3><span class="hint">' + esc(t('period.chartLegend')) + '</span></div>' +
+        '<div class="pbody chartbox">' + P.chartSvg(points, { width: chartWidth(), height: window.innerWidth < 720 ? 170 : 200, from: r.from, to: r.to, ref: ref, refLabel: ref ? t('period.rated', { x: fmt(ref, 0) + ' ' + refUnit }) : '', label: title }) + '</div></div>';
+    }
+    var charts = chartPanel(t('period.chartLoad'), r.kwChart, np.kw, 'kW') +
+      chartPanel(t('period.chartKva'), r.kvaChart, np.kva, 'kVA') +
+      chartPanel(t('period.chartFuel'), r.fuelChart);
+    return bar + tiles + charts + '<p class="hint period-note">' + esc(t('period.note')) + ' ' + esc(t('period.messages', { n: fmt(r.count, 0) })) + '</p>';
   }
 
   // ---------- generator dashboard ----------
-  var TABS = ['overview', 'electrical', 'engine', 'fuel'];
+  var TABS = ['overview', 'electrical', 'engine', 'fuel', 'period'];
   var detailTimer = null;
 
   function stopDetail() { clearInterval(detailTimer); detailTimer = null; }
 
+  var detailSeq = 0;
   function renderDetail(page, ctx, unitId) {
     stopDetail();
+    var seq = ++detailSeq;
     var u = unitById(ctx.state, unitId);
     if (!u) { ctx.go('#generators'); return; }
     var tab = ctx.state.detailTab && TABS.indexOf(ctx.state.detailTab) >= 0 ? ctx.state.detailTab : 'overview';
     page.innerHTML = '<div id="detail"></div>';
     function draw() {
       var box = document.getElementById('detail');
+      if (seq !== detailSeq) return; // a newer page has replaced this one
       if (!box) { stopDetail(); return; }
-      box.innerHTML = detailHtml(ctx, u, tab);
+      box.innerHTML = detailHtml(ctx, u, tab, function () { if (tab === 'period') draw(); });
+      var pb = box.querySelector('#dperiod-bar');
+      if (pb) mountPicker(pb, ctx, draw);
       box.querySelectorAll('[data-tab]').forEach(function (b) {
         b.addEventListener('click', function () {
           tab = b.dataset.tab; ctx.state.detailTab = tab; draw();
@@ -170,13 +324,13 @@
     draw();
     function refresh() {
       if (document.hidden) return;
-      ctx.loadLive([u.id]).then(draw).catch(function (e) { if (e && e.kind === 'session') ctx.showError(e); });
+      ctx.loadLive([u.id]).then(function () { if (tab !== 'period') draw(); }).catch(function (e) { if (e && e.kind === 'session') ctx.showError(e); });
     }
     refresh();
     detailTimer = setInterval(refresh, (CONFIG.DETAIL_REFRESH_SECONDS || 30) * 1000);
   }
 
-  function detailHtml(ctx, u, tab) {
+  function detailHtml(ctx, u, tab, redraw) {
     var esc = ctx.esc, t = ctx.t;
     var snap = snapOf(ctx.state, u);
     var np = snap.np, v = snap.roles;
@@ -213,7 +367,8 @@
       return '<button role="tab" class="dtab' + (k === tab ? ' active' : '') + '" aria-selected="' + (k === tab) + '" data-tab="' + k + '">' + esc(t('tab.' + k)) + '</button>';
     }).join('') + '</div>';
 
-    var body = tab === 'electrical' ? electricalHtml(ctx, snap) : tab === 'engine' ? engineHtml(ctx, snap) : tab === 'fuel' ? fuelHtml(ctx, snap) : overviewHtml(ctx, snap);
+    var body = tab === 'electrical' ? electricalHtml(ctx, snap) : tab === 'engine' ? engineHtml(ctx, snap) : tab === 'fuel' ? fuelHtml(ctx, snap)
+      : tab === 'period' ? periodHtml(ctx, u, snap, redraw) : overviewHtml(ctx, snap);
     var ownerBar = ctx.state.isOwner && snap.configured
       ? '<div class="ownerbar"><button class="btn small ghost" data-act="setup">' + esc(t('setup.edit')) + '</button></div>' : '';
     return head + notes + tabs + '<div class="dpane' + (comms === 'offline' ? ' stale' : '') + '">' + body + '</div>' + ownerBar;
@@ -512,8 +667,10 @@
 
     function save(btn) {
       var s = readForm();
+      s.ws = M.weekStart(state.units);
       btn.disabled = true;
       return window.Units.saveSetup(ctx.api, u, s).then(function () {
+        clearPeriod(state);
         ctx.toast(t('setup.saved', { name: u.name }));
       }).catch(function (e) {
         if (e && e.kind === 'session') return ctx.showError(e);
@@ -547,6 +704,7 @@
               if (ids.some(function (x) { return x == null; })) missing.push(t('role.' + k));
               else next.m[k] = [ids, src.m[k][1]];
             });
+            next.ws = M.weekStart(state.units);
             next.run = null;
             if (src.run) {
               var rid = mapId(src.run.s[0]);
@@ -562,6 +720,7 @@
           });
         });
       }, Promise.resolve()).then(function () {
+        clearPeriod(state);
         out.innerHTML = lines.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('');
       }).catch(function (e) { ctx.showError(e); }).then(function () { btn.disabled = false; });
     }
@@ -588,6 +747,9 @@
     renderDetail: renderDetail,
     renderSetup: renderSetup,
     stopDetail: stopDetail,
+    mountPicker: mountPicker,
+    paintListPeriod: paintListPeriod,
+    clearPeriod: clearPeriod,
     fmt: fmt
   };
 })();

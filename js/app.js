@@ -436,11 +436,13 @@
       '<label class="search">' + ICON.search + '<span class="sr-only">' + esc(t('customer.search')) + '</span>' +
       '<input type="search" id="customer-search" placeholder="' + esc(t('customer.search')) + '" value="' + esc(state.customerSearch) + '"></label>' +
       '<p class="summary" id="customer-summary"></p></div>' +
+      '<div id="period-bar"></div>' +
       '<div id="customer-list"></div>';
     page.querySelector('#customer-search').addEventListener('input', function (e) {
       state.customerSearch = e.target.value;
       renderCustomerList();
     });
+    if (state.units.some(function (u) { return u.isGenerator; })) Views.mountPicker(page.querySelector('#period-bar'), viewCtx(), renderCustomerList);
     renderCustomerList();
   }
 
@@ -484,6 +486,7 @@
     page.innerHTML =
       '<div class="page-intro"><p>' + esc(t('config.intro')) + '</p>' +
       '<p class="hint">' + esc(t('config.fieldNote', { name: CONFIG.GENERATOR_FIELD_NAME })) + '</p></div>' +
+      reportSettingsHtml() +
       '<div class="toolbar">' +
       '<label class="search">' + ICON.search + '<span class="sr-only">' + esc(t('config.search')) + '</span>' +
       '<input type="search" id="config-search" placeholder="' + esc(t('config.search')) + '" value="' + esc(state.configSearch) + '"></label>' +
@@ -504,6 +507,8 @@
         renderConfigList();
       });
     });
+    var wsSave = page.querySelector('#ws-save');
+    if (wsSave) wsSave.addEventListener('click', saveWeekStart);
     // One listener for all rows
     page.querySelector('#config-list').addEventListener('click', function (e) {
       var sw = e.target.closest('[data-toggle]');
@@ -514,6 +519,37 @@
       if (su) return go('#setup-' + su.dataset.setup);
     });
     renderConfigList();
+  }
+
+  // ---------- report settings (saved with every generator's setup, so customers read the same) ----------
+  function reportSettingsHtml() {
+    var ws = Model.weekStart(state.units);
+    return '<section class="panel report-settings"><div class="phead"><h3>' + esc(t('report.title')) + '</h3></div><div class="pbody">' +
+      '<label class="inline-field"><span>' + esc(t('report.weekStart')) + '</span><select id="ws-select">' +
+      [6, 0, 1].map(function (d) { return '<option value="' + d + '"' + (d === ws ? ' selected' : '') + '>' + esc(I18N.weekdayName(d)) + '</option>'; }).join('') +
+      '</select></label> <button class="btn small primary" id="ws-save">' + esc(t('report.save')) + '</button>' +
+      '<p class="hint">' + esc(t('report.hint')) + '</p><p class="hint" id="ws-result" role="status"></p></div></section>';
+  }
+
+  function saveWeekStart() {
+    var btn = document.getElementById('ws-save');
+    var ws = Number(document.getElementById('ws-select').value);
+    var out = document.getElementById('ws-result');
+    var targets = state.units.filter(function (u) { return u.isGenerator && u.setup && u.canEditFields; });
+    if (!targets.length) { out.textContent = t('report.savedNone'); return; }
+    btn.disabled = true;
+    var ok = 0;
+    targets.reduce(function (p, u) {
+      return p.then(function () {
+        var next = JSON.parse(JSON.stringify(u.setup));
+        next.ws = ws;
+        return Units.saveSetup(api, u, next).then(function () { ok++; }, function (e) { if (e && e.kind === 'session') throw e; });
+      });
+    }, Promise.resolve()).then(function () {
+      Views.clearPeriod(state);
+      out.textContent = ok === targets.length ? t('report.saved', { n: ok }) : t('report.failed', { ok: ok, n: targets.length });
+      if (ok === targets.length) toast(t('report.saved', { n: ok }));
+    }).catch(showError).then(function () { btn.disabled = false; });
   }
 
   function renderConfigList() {

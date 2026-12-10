@@ -67,6 +67,8 @@
     return isFinite(n) ? n : null;
   }
 
+  function isDay(x) { return typeof x === 'number' && x >= 0 && x <= 6 && x % 1 === 0; }
+
   // ---------- setup JSON ----------
   function emptySetup() {
     return { v: 1, np: {}, site: '', run: null, m: {} };
@@ -75,13 +77,15 @@
   function parseSetup(text) {
     if (!text) return null;
     try {
-      var o = JSON.parse(text);
+      // Wialon returns property values with < > & as HTML entities
+      var o = JSON.parse(String(text).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&'));
       if (!o || typeof o !== 'object') return null;
       var s = emptySetup();
       s.np = o.np && typeof o.np === 'object' ? o.np : {};
       s.site = typeof o.site === 'string' ? o.site : '';
       s.run = o.run && Array.isArray(o.run.s) ? o.run : null;
       s.m = o.m && typeof o.m === 'object' ? o.m : {};
+      if (isDay(o.ws)) s.ws = o.ws;
       return s;
     } catch (e) {
       return null;
@@ -101,6 +105,7 @@
     });
     var out = { v: 1, np: np, m: m };
     if (s.site) out.site = s.site.trim();
+    if (isDay(s.ws)) out.ws = s.ws;
     if (s.run && s.run.s && s.run.s.length) out.run = { s: [Number(s.run.s[0])], op: s.run.op === '=' ? '=' : '>', x: num(s.run.x) || 0 };
     return JSON.stringify(out);
   }
@@ -316,10 +321,20 @@
     return t;
   }
 
+  /** First day of the week for "This week" (0 = Sunday … 6 = Saturday), saved with the generators' setups. */
+  function weekStart(units) {
+    for (var i = 0; i < (units || []).length; i++) {
+      var s = units[i].setup;
+      if (s && isDay(s.ws)) return s.ws;
+    }
+    var d = window.EPOWER_CONFIG && window.EPOWER_CONFIG.WEEK_START;
+    return isDay(d) ? d : 1;
+  }
+
   window.Model = {
     ROLES: ROLES, ROLE: ROLE, GROUPS: GROUPS, NAMEPLATE_FIELDS: NAMEPLATE_FIELDS, INVALID: INVALID,
     emptySetup: emptySetup, parseSetup: parseSetup, serializeSetup: serializeSetup,
     nameplate: nameplate, snapshot: snapshot, level: level, rangeText: rangeText,
-    suggest: suggest, siteTotals: siteTotals, sensorValue: sensorValue, isRunning: isRunning
+    suggest: suggest, siteTotals: siteTotals, weekStart: weekStart, sensorValue: sensorValue, isRunning: isRunning
   };
 })();

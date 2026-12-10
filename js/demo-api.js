@@ -94,6 +94,60 @@
     return v;
   }
 
+
+  // ---------- message history (for period figures) ----------
+  // A made-up but repeatable schedule: prime generators run 06:00–22:00 with a changing load,
+  // standby ones run a short test on Mondays and cover an outage every few days.
+  function wave(t) { return Math.sin(t / 5400) * 0.5 + Math.sin(t / 1900 + 1) * 0.3; }
+  function stateAt(p, t) {
+    var d = new Date(t * 1000), h = d.getHours() + d.getMinutes() / 60, day = Math.floor(t / 86400);
+    var on;
+    if (p.run) on = h >= 6 && h < 22 && day % 9 !== 4;
+    else on = (d.getDay() === 1 && h >= 10 && h < 10.5) || (day % 5 === 2 && h >= 13 && h < 16);
+    var load = on ? Math.max(0.15, Math.min(1.02, (p.load || 0.55) * (1 + 0.35 * wave(t)))) : 0;
+    return { on: on, load: load };
+  }
+
+  function history(u, from, to) {
+    var p = u._profile;
+    if (!p || !u.lmsg) return [];
+    to = Math.min(to, u.lmsg.t);
+    var step = 120, msgs = [];
+    var kwh = p.hours * p.kw * 0.6, fuel = p.hours * (0.21 * p.kw * 0.6 + 4), hN = p.hours * 0.87, hI = p.hours * 0.13;
+    // counters are wound back so that they end near the live values
+    var span = Math.max(0, (now() - from) / 3600);
+    kwh -= span * p.kw * 0.35; fuel -= span * (0.21 * p.kw * 0.35 + 4) * 0.6; hN -= span * 0.55; hI -= span * 0.08;
+    for (var t = Math.ceil(from / step) * step; t <= to; t += step) {
+      var st = stateAt(p, t);
+      var v = values({ kw: p.kw, kva: p.kva, run: st.on, load: st.load, oil: p.oil || 4.2, coolant: p.coolant || 85, hours: p.hours, alarm: 0, level: p.level }, true);
+      if (st.on) {
+        var kw = v[24] || 0, dt = step / 3600;
+        kwh += kw * dt; fuel += (v[28] || 0) * dt;
+        if (st.load > 0.3) hN += dt; else hI += dt;
+      }
+      v[32] = r(kwh, 1); v[29] = r(fuel, 1); v[30] = r(hN, 2); v[31] = r(hI, 2);
+      if (p.level != null) v[36] = r(Math.max(5, p.level + 30 * Math.cos(t / 400000)), 0);
+      if (t % 86400 === 36000) v[32] = 0; // a glitch: the controller once a day sends 0 for the energy counter
+      msgs.push({ t: t, v: v });
+    }
+    return msgs;
+  }
+
+  function buckets(msgs, sensorId, width) {
+    var n = msgs.length;
+    if (!n || !width) return [];
+    var k = Math.max(1, Math.ceil(n / width)), out = [];
+    for (var i = 0; i < n; i += k) {
+      var part = msgs.slice(i, i + k).filter(function (m) { return m.v[sensorId] != null; });
+      if (!part.length) continue;
+      var lo = part[0], hi = part[0];
+      part.forEach(function (m) { if (m.v[sensorId] < lo.v[sensorId]) lo = m; if (m.v[sensorId] > hi.v[sensorId]) hi = m; });
+      var a = part[0], b = part[part.length - 1];
+      out.push({ left: [a.t, a.v[sensorId]], right: [b.t, b.v[sensorId]], bottom: [lo.t, lo.v[sensorId]], top: [hi.t, hi.v[sensorId]] });
+    }
+    return out;
+  }
+
   function sensorDict(p) {
     var d = {};
     SENSORS.forEach(function (s) {
@@ -150,6 +204,11 @@
     var nextFieldId = 50;
     function find(id) { return units.filter(function (u) { return u.id === id; })[0]; }
     function strip(u) { var c = clone(u); delete c._profile; delete c._gen; return c; }
+    var layer = null; // loaded messages, like Wialon's one message layer per session
+    function calcSensors(q) {
+      if (!layer || layer.unitId !== q.unitId) return { error: 1 };
+      return [[{ name: String(q.sensorId), data: buckets(layer.msgs.slice(q.indexFrom, q.indexTo + 1), q.sensorId, q.width) }]];
+    }
     function calc(unitId) {
       var u = find(unitId);
       if (!u) return { error: 7 };
@@ -181,9 +240,22 @@
         }
         if (svc === 'core/batch') {
           return delay(250, params.params.map(function (p) {
-            return p.svc === 'unit/calc_last_message' ? calc(p.params.unitId) : { error: 4 };
+            return p.svc === 'unit/calc_last_message' ? calc(p.params.unitId)
+              : p.svc === 'unit/calc_sensors' ? calcSensors(p.params) : { error: 4 };
           }));
         }
+        if (svc === 'messages/load_interval') {
+          var hu = find(params.itemId);
+          if (!hu) return Promise.reject(window.ApiError('access', 7));
+          if (role === 'customer' && !(hu.uacl & 0x200)) return Promise.reject(window.ApiError('access', 7));
+          layer = { unitId: hu.id, msgs: history(hu, params.timeFrom, params.timeTo) };
+          return delay(200 + layer.msgs.length / 100, { count: layer.msgs.length, messages: [] });
+        }
+        if (svc === 'unit/calc_sensors') {
+          var cs = calcSensors(params);
+          return cs.error ? Promise.reject(window.ApiError('api', cs.error)) : delay(150, cs);
+        }
+        if (svc === 'messages/unload') { layer = null; return delay(30, {}); }
         if (svc === 'item/update_custom_property') {
           var pu = find(params.itemId);
           if (!pu || !(pu.uacl === -1 || (pu.uacl & 0x80))) return delay(300).then(function () { throw window.ApiError('access', 7); });

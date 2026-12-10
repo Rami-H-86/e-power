@@ -36,6 +36,10 @@ window.EPOWER_CONFIG = {
   // How often an open generator page refreshes its live values, in seconds.
   DETAIL_REFRESH_SECONDS: 30,
 
+  // First day of "This week" until the owner chooses one in Configuration → Report settings.
+  // 0 = Sunday, 1 = Monday, 6 = Saturday.
+  WEEK_START: 1,
+
   // Optional: Wialon user names allowed to open the Configuration page.
   // Leave empty to show it to any user who can manage custom fields on a unit.
   // Example: ['epower_admin', 'support']

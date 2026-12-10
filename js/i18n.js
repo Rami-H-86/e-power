@@ -89,6 +89,56 @@
       'tab.electrical': 'Electrical',
       'tab.engine': 'Engine',
       'tab.fuel': 'Fuel',
+      'tab.period': 'Period',
+
+      'period.label': 'Period',
+      'period.today': 'Today',
+      'period.yesterday': 'Yesterday',
+      'period.week': 'This week',
+      'period.month': 'This month',
+      'period.lastMonth': 'Last month',
+      'period.custom': 'Custom dates',
+      'period.from': 'From',
+      'period.to': 'To',
+      'period.apply': 'Show',
+      'period.loading': 'Calculating…',
+      'period.failed': 'Could not calculate this period',
+      'period.noRight': 'No right to read message history',
+      'period.noData': 'No messages in this period',
+      'period.notSetUp': 'Not set up',
+      'period.energy': 'Energy',
+      'period.fuel': 'Fuel used',
+      'period.hours': 'Running hours',
+      'period.starts': 'Starts',
+      'period.eff': 'Fuel per kWh',
+      'period.avgLoad': 'Average load while running',
+      'period.peakKw': 'Peak active power',
+      'period.peakKva': 'Peak apparent power',
+      'period.fromCounter': 'from the meter reading',
+      'period.estimated': 'estimated from the readings',
+      'period.fromHourMeter': 'from the hour meter',
+      'period.fromState': 'from the running status',
+      'period.startsFoot': 'times it started',
+      'period.kwhPerL': '{x} kWh per litre',
+      'period.ofRated': '{pct}% of rated',
+      'period.chartLoad': 'Load (kW)',
+      'period.chartKva': 'Apparent power (kVA)',
+      'period.chartFuel': 'Fuel consumption (L/h)',
+      'period.chartLegend': 'Line: average · band: lowest to highest',
+      'period.rated': 'rated {x}',
+      'period.note': 'Calculated from the messages stored in Wialon for this period. Meter readings that jump or drop to zero are ignored.',
+      'period.messages': '{n} messages',
+      'period.short': '{kwh} kWh · {fuel} L · {hours} h',
+      'period.siteLine': '{kwh} kWh · {fuel} L · {hours} h running · {starts} starts',
+      'period.eff2': '{x} L/kWh',
+
+      'report.title': 'Report settings',
+      'report.weekStart': '“This week” starts on',
+      'report.save': 'Save',
+      'report.saved': 'Saved to {n} generators',
+      'report.savedNone': 'Set up a generator first. The setting is saved with the generators’ setups.',
+      'report.failed': 'Saved to {ok} of {n} generators. Try again for the rest.',
+      'report.hint': 'Used for the “This week” period on every generator page and site total.',
 
       'detail.updated': 'Updated {time}',
       'detail.notReported': 'Not reported',
@@ -202,7 +252,7 @@
       'fuel.perKwh': 'Fuel per kWh now',
       'fuel.perKwhFoot': 'current consumption ÷ current load',
       'fuel.needLoad': 'Needs load',
-      'fuel.periodLater': 'Fuel used, energy and efficiency for a chosen period come in the next update.',
+      'fuel.periodLater': 'Fuel used, energy and efficiency for a chosen period: see the Period tab.',
 
       'setup.open': 'Set up',
       'setup.edit': 'Edit setup',
@@ -275,6 +325,11 @@
     }
   };
 
+  function weekdayName(d) {
+    var base = new Date(2024, 0, 7 + d); // 7 Jan 2024 was a Sunday
+    return new Intl.DateTimeFormat(lang, { weekday: 'long' }).format(base);
+  }
+
   var RTL_LANGS = ['ar', 'he', 'fa', 'ur'];
   var lang = 'en';
 
@@ -312,5 +367,14 @@
     return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(unixSeconds * 1000));
   }
 
-  window.I18N = { t: t, setLang: setLang, relativeTime: relativeTime, absoluteTime: absoluteTime, get lang() { return lang; } };
+  /** "8 Dec – 10 Dec 2026" for a period (to is exclusive). */
+  function rangeText(from, to) {
+    var a = new Date(from * 1000), b = new Date(to * 1000 - 1000);
+    var sameDay = a.toDateString() === b.toDateString();
+    var f = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' });
+    var fy = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' });
+    return sameDay ? fy.format(a) : f.format(a) + ' – ' + fy.format(b);
+  }
+
+  window.I18N = { t: t, setLang: setLang, relativeTime: relativeTime, absoluteTime: absoluteTime, weekdayName: weekdayName, rangeText: rangeText, get lang() { return lang; } };
 })();

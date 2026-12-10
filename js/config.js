@@ -1,0 +1,42 @@
+/*
+ * E-POWER settings.
+ * This is the only file you normally need to change. See README.md for details.
+ * Never put an access token or password in this file.
+ */
+window.EPOWER_CONFIG = {
+  APP_NAME: 'E-POWER',
+
+  // Wialon server used when the app is opened outside Wialon (local testing).
+  // Inside Wialon, the server comes from the "baseUrl" link parameter.
+  DEFAULT_API_URL: 'https://hst-api.wialon.com',
+
+  // The app only connects to these Wialon servers. This stops someone from
+  // sending your customers a link that points the app at a fake server.
+  ALLOWED_API_HOSTS: ['hst-api.wialon.com', 'gps.creationfms.net'],
+  ALLOWED_API_HOST_SUFFIXES: ['.wialon.com'],
+
+  // "Sign in with Wialon" for local testing: your own Wialon login page.
+  OAUTH_URL: 'https://gps.creationfms.net/login.html',
+  OAUTH_ACCESS_TYPE: -1,          // -1 = full access of the signed-in user
+  OAUTH_DURATION_SECONDS: 86400,  // test tokens expire after 1 day
+
+  // The unit custom field that marks a unit as a generator.
+  // The Configuration page creates or removes it for you.
+  GENERATOR_FIELD_NAME: 'E-POWER',
+  GENERATOR_FIELD_VALUE: 'Generator',
+
+  // Optional: Wialon user names allowed to open the Configuration page.
+  // Leave empty to show it to any user who can manage custom fields on a unit.
+  // Example: ['epower_admin', 'support']
+  ADMIN_USERS: [],
+
+  // Status colours in the unit lists.
+  ONLINE_MINUTES: 10,   // last data newer than this = Online
+  OFFLINE_HOURS: 24,    // last data older than this = Offline (between = Delayed)
+
+  // How often the lists reload in the background. 0 turns it off.
+  REFRESH_SECONDS: 60,
+
+  // Language used when Wialon does not pass one. Only 'en' exists for now.
+  DEFAULT_LANG: 'en'
+};

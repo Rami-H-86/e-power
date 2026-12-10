@@ -1,6 +1,6 @@
 # E-POWER — generator monitoring app for Wialon Hosting
 
-Stage 2a: generator setup, live generator dashboard, generators grouped by site.
+Stage 2b: generator setup, live dashboard, generators grouped by site, and figures for a chosen period (energy, fuel, running hours, starts, load and charts).
 
 ## What it does now
 
@@ -26,6 +26,21 @@ The setup is saved inside the unit as a hidden Wialon custom property called `ep
 
 Customers see a generator's dashboard when they click it on the Generators page. To read live values, customer users need **Query reports or messages** on their units, as well as **View custom fields**.
 
+## Period figures (Stage 2b)
+
+Pick a period: **Today, Yesterday, This week, This month, Last month** or **custom dates**.
+- **Generators page:** each generator shows its kWh, litres and running hours for the period. Each site with more than one generator shows the site total (kWh, litres, running hours, starts, L/kWh). One period picker applies to the whole page.
+- **Generator page → Period tab:** energy, fuel used, running hours, starts, fuel per kWh, average load while running, peak kW and kVA (with % of rated), and charts of kW, kVA and fuel consumption (line = average, band = lowest to highest).
+
+How the figures are worked out, from the messages Wialon stores:
+- **Energy and fuel:** from the meter readings (kWh and total fuel sensors). Readings that drop to 0 or jump impossibly are ignored. With no meter, they're estimated from the kW or L/h readings.
+- **Running hours:** from the hour meter if it counts up, otherwise from the running status in Setup.
+- **Starts:** how many times the running status went from stopped to running.
+
+**"This week"** starts on the day chosen in **Configuration → Report settings** (Monday unless changed). The setting is saved with every generator's setup, so customers get the same week.
+
+Customer users need **Query reports or messages** on their units to see period figures.
+
 ## Files
 
 ```
@@ -35,7 +50,8 @@ js/config.js        settings: the only file you normally edit
 js/i18n.js          all text shown in the app (Arabic goes here later)
 js/wialon-api.js    sign-in and requests to Wialon
 js/model.js         values, nameplate, warning limits (the generator model)
-js/views.js         generator list by site, dashboard, setup panel
+js/views.js         generator list by site, dashboard, period tab, setup panel
+js/period.js        period figures and charts from Wialon message history
 js/units.js         unit list, generator field, setup storage, live values
 js/demo-api.js      sample data for previewing without Wialon
 js/app.js           pages and behaviour
@@ -89,7 +105,7 @@ Copy the whole folder, as it is, to any web host that serves HTTPS. The app is c
 
 | User | Rights needed on their units |
 |---|---|
-| Customer | **View custom fields** (so the app can tell which units are generators). Later stages will also need **Query reports or messages**. |
+| Customer | **View custom fields** (so the app can tell which units are generators) and **Query reports or messages** (live values and period figures). |
 | Owner / staff | **Manage custom fields**, to mark units on the Configuration page. |
 
 Don't give customers *Manage custom fields*. If you do, they'll see the Configuration page for their own units. To prevent that whatever rights they have, list your staff user names in `ADMIN_USERS`.
@@ -103,6 +119,7 @@ Don't give customers *Manage custom fields*. If you do, they'll see the Configur
 | `SETUP_PROPERTY` | Hidden custom property that stores each generator's setup. | `epower_setup` |
 | `DEFAULT_NAMEPLATE` | Values filled into a new generator's nameplate. | 450 kVA, 360 kW, 60 Hz, 400 V, 24 V, 250 h |
 | `DETAIL_REFRESH_SECONDS` | How often an open generator page refreshes. | 30 |
+| `WEEK_START` | First day of "This week" until it's chosen in Configuration → Report settings. 0 = Sunday, 1 = Monday, 6 = Saturday. | 1 |
 | `ONLINE_MINUTES` / `OFFLINE_HOURS` | Status colours: last data newer than ONLINE_MINUTES is Online, older than OFFLINE_HOURS is Offline, anything between is Delayed. | 10 / 24 |
 | `REFRESH_SECONDS` | Reload the list in the background. 0 turns it off. | 60 |
 | `ALLOWED_API_HOSTS` | Wialon servers the app may connect to. Protects customers from links that point at a fake server. | hst-api.wialon.com, gps.creationfms.net |
@@ -120,9 +137,10 @@ If you change `GENERATOR_FIELD_NAME` after marking units, units with the old fie
 | *Could not load the Wialon library* | The Wialon server couldn't be reached, or the network blocked it. |
 | *Your user cannot read unit custom fields* | The customer user needs the View custom fields right. |
 | *No edit rights* next to a switch | Your user can't manage custom fields on that unit. |
+| *No right to read message history* | The user needs Query reports or messages on that unit for period figures. |
 
 ## Next stages
 
-- Sensor mapping per unit (fuel, engine hours, load, voltages, alarms), saved in Wialon. We'll work this out live on a real generator using the unit inspector.
-- Customer dashboard and reports built on that mapping.
+- Reports with Excel / PDF export.
+- Alarms (needs the controller's alarm code list) and maintenance.
 - Arabic (right-to-left). The layout already supports it; only translations need adding in `js/i18n.js`.

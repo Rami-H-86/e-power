@@ -130,7 +130,7 @@ code { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; 
 .badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #fff4d6; color: #6b4b00; border: 1px solid #f0d58a; }
 
 /* ---------- page ---------- */
-.page { max-width: 1040px; margin: 0 auto; padding: 20px; }
+.page { max-width: 1040px; margin: 0 auto; padding: 20px; min-width: 0; width: 100%; box-sizing: border-box; }
 .page-intro { margin-bottom: 16px; }
 .page-intro p { margin: 0; max-width: 70ch; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
@@ -320,7 +320,7 @@ code { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; 
 .npitem .v { font-weight: 600; font-variant-numeric: tabular-nums; font-size: 14px; }
 .notice { margin: 0 0 12px; padding: 10px 14px; border-radius: var(--radius-s); background: #eef3f8; border-inline-start: 3px solid #8fa8c2; font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .notice.warn { background: #fff4d6; border-color: var(--amber); color: #5c4300; }
-.dtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 6px 0 16px; overflow-x: auto; }
+.dtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 6px 0 16px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .dtab { border: 0; background: none; padding: 10px 14px; font-weight: 500; color: var(--ink-2); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 .dtab.active { color: var(--ink); border-bottom-color: var(--amber); }
 .dpane.stale .tile .n, .dpane.stale .kv .v, .dpane.stale td { color: var(--ink-2); }
@@ -434,4 +434,38 @@ table.phase td:first-child { color: var(--ink-2); font-weight: 500; }
 @media (max-width: 720px) {
   .lrow { grid-template-columns: 6em minmax(0, 1fr) 4em; }
   .lrow .lx { grid-column: 2 / 4; }
+}
+
+/* ---------- period figures (Stage 2b) ---------- */
+.periodbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 14px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-m); }
+.periodbar label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.periodbar label > span { color: var(--ink-2); }
+.periodbar select, .periodbar input[type="date"] { font: inherit; font-size: 14px; padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--radius-s); background: #fff; color: var(--ink); }
+.pcustom { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pcustom[hidden] { display: none; }
+.prange { margin-inline-start: auto; color: var(--ink-2); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.gen-name { display: flex; flex-direction: column; gap: 2px; }
+.gen-period { font-weight: 400; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.gen-period:empty { display: none; }
+.gen-period .pl, .site-period .pl { font-weight: 600; color: var(--ink); margin-inline-end: 6px; }
+.site-period { flex-basis: 100%; color: var(--ink-2); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.site-period:empty { display: none; }
+.site-period .sep { margin: 0 8px; color: var(--line); }
+.chartbox { padding: 8px 10px 4px; }
+.chart { display: block; width: 100%; height: auto; }
+.chart .cg { stroke: #e6eaed; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart .ct { fill: var(--ink-2); font-size: 11px; font-family: var(--font); }
+.chart .cl { fill: none; stroke: #1f6fd1; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.chart .cb { fill: rgba(31, 111, 209, 0.14); stroke: none; }
+.chart .cr { stroke: var(--alarm); stroke-width: 1.2; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.loading-note .spinner { flex: none; }
+.error-note { background: #fbeceb; border-color: var(--alarm); }
+.period-note { margin: 4px 2px 16px; }
+.report-settings { margin-bottom: 16px; }
+.inline-field { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; }
+.inline-field select { font: inherit; font-size: 14px; padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--radius-s); background: #fff; }
+@media (max-width: 720px) {
+  .dtab { padding: 10px 8px; font-size: 14px; }
+  #detail .phead .hint { display: none; }
+  .prange { margin-inline-start: 0; flex-basis: 100%; }
 }

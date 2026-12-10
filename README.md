@@ -40,21 +40,23 @@ Then open:
 - http://localhost:8000/?demo=owner (owner view, with Configuration)
 - http://localhost:8000/?demo=customer (customer view)
 
-## 2. Test with your Wialon account (needs https)
+## 2. Test with your Wialon account
 
-Wialon only accepts sign-ins from pages served over **https**. On http://localhost the sign-in always fails with error 5 (we confirmed this on 10 Dec 2026: the same token works from any https page and is refused from http://localhost). Local testing is therefore for the sample-data preview only.
+The live app is at **https://rami-h-86.github.io/e-power/**. You can also test locally at http://localhost:8000 (section 1).
 
-To test with real data, host the folder on https (section 3), then either:
-- open the hosted address, click **Sign in with Wialon**, and sign in on your login page (gps.creationfms.net), or
-- register the app in Wialon (section 4) and open it from Wialon's apps menu, which signs you in automatically.
+1. Open the app and click **Sign in with Wialon**. Your login page (gps.creationfms.net) opens in a small window. Sign in there.
+   - Normally the window closes by itself and the app signs you in with a one-day test token.
+   - If the window shows **"Authorized successfully"** and stays open, click its address bar, select the whole address (Ctrl+A), copy it (Ctrl+C), close that window, and paste the address into the app's token box. Then click **Sign in with token**.
+   - If your browser blocks pop-ups, the login page opens in the same tab instead and returns to the app by itself.
+2. The token stays only in the open page. Refreshing the page signs you out.
 
 Test once with **your owner user** (you should see Configuration) and once with **a customer user** (Generators only, showing just that customer's generator units). For the customer test, use a private/incognito window.
 
-If your login page shows "Authorized successfully" and stays open instead of returning to the app, copy that window's whole address and paste it into the app's token box.
+> Don't change the `referrer` line in `index.html` to `no-referrer`. Wialon's connection needs it, and with `no-referrer` every sign-in fails with error 5.
 
 ## 3. Host it (HTTPS required)
 
-Copy the whole folder, as it is, to any web host that serves HTTPS. For example:
+Copy the whole folder, as it is, to any web host that serves HTTPS. The app is currently hosted on GitHub Pages: repository **Rami-H-86/e-power**, address **https://rami-h-86.github.io/e-power/**. To publish a new version, open the repository, click **Add file → Upload files**, drag in the changed files (into the right folder) and commit. For example, other hosts:
 - **Your own server:** put the folder at e.g. `https://apps.yourdomain.com/epower/`.
 - **GitHub Pages:** create a repository, upload the files, then turn on Settings → Pages. The app will be at `https://<account>.github.io/<repo>/`.
 
@@ -98,7 +100,6 @@ If you change `GENERATOR_FIELD_NAME` after marking units, units with the old fie
 | *Your Wialon session has expired* | Close and reopen the app from Wialon, or sign in again when testing. |
 | *Unknown Wialon server* | The link's `baseUrl` isn't in `ALLOWED_API_HOSTS`. |
 | *Could not load the Wialon library* | The Wialon server couldn't be reached, or the network blocked it. |
-| *Wialon refused the sign-in because this page is open over http* | Open the app from its https address. |
 | *Your user cannot read unit custom fields* | The customer user needs the View custom fields right. |
 | *No edit rights* next to a switch | Your user can't manage custom fields on that unit. |
 

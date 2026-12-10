@@ -82,10 +82,6 @@ code { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; 
 .screen-title { font-size: 20px; font-weight: 600; margin: 24px 0 6px; }
 .screen-text { margin: 0 0 20px; color: var(--ink-2); }
 .actions { display: flex; gap: 8px; }
-.notice {
-  margin: 0 0 16px; padding: 10px 12px; border-radius: var(--radius-s); font-size: 14px;
-  background: #fff6dc; color: #5c4300; border-inline-start: 3px solid var(--amber);
-}
 .inline-error {
   margin: 0 0 16px; padding: 10px 12px; border-radius: var(--radius-s);
   background: #fbeceb; color: #8c201b; border-inline-start: 3px solid var(--alarm); font-size: 14px;

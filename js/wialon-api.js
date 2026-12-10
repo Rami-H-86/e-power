@@ -86,7 +86,12 @@
         return Promise.reject(e);
       }
       var sdkUrl = baseUrl + '/wsdk/script/wialon.js';
-      if (window.wialon && session) return Promise.resolve(); // already loaded (e.g. signing in again)
+      if (window.wialon && session) {
+        // Already loaded (signing in again). Signing out resets the library, so set it up again;
+        // initSession does nothing if it is still set up.
+        session.initSession(baseUrl);
+        return Promise.resolve();
+      }
       return loadScript(sdkUrl).then(function () {
         if (!window.wialon || !wialon.core || !wialon.core.Session) throw ApiError('sdk', null, sdkUrl);
         session = wialon.core.Session.getInstance();

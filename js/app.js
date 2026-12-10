@@ -345,10 +345,8 @@
     var so = $app.querySelector('[data-act="signout"]');
     if (so) so.addEventListener('click', function () {
       stopTimers();
-      api.logout().then(function () {
-        if (state.mode === 'demo') { location.href = location.pathname; return; }
-        showLogin();
-      });
+      // Reload after signing out so the next sign-in starts with a clean page.
+      api.logout().then(function () { location.href = location.pathname; });
     });
     renderPage();
   }

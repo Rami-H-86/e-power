@@ -1,6 +1,6 @@
 # E-POWER — generator monitoring app for Wialon Hosting
 
-Stage 1: sign-in, list of units, owner configuration page, customer page.
+Stage 2a: generator setup, live generator dashboard, generators grouped by site.
 
 ## What it does now
 
@@ -13,6 +13,19 @@ Stage 1: sign-in, list of units, owner configuration page, customer page.
 
 **How generators are marked:** a unit custom field named `E-POWER` with the value `Generator`. The switch on the Configuration page creates or removes it. You can also add it by hand in Wialon: Unit properties → Custom fields.
 
+## Generator setup (Stage 2a)
+
+On **Configuration**, each generator has a **Set up** button. The Setup panel has:
+- **Nameplate and site:** rated kVA and kW, frequency, rated RPM, voltage, rated current, battery system, tank size, service interval, hours at last service, controller and site. Warning limits are worked out from these. Generators with the same site are shown together, with site totals.
+- **Running status:** which sensor shows that the generator is running, for example Ignition greater than 0, or Engine RPM greater than 300.
+- **Values:** for each value (power, voltages, currents, engine, fuel), the Wialon sensor that supplies it. If you choose several sensors, their values are added together (for example running hours from the fuel meter's mode times). "Multiply by" converts units, for example 0.01 for kPa to bar.
+- **Suggest from sensor names:** fills in the empty values automatically. Check them before saving.
+- **Copy to other generators:** applies the same setup to generators that use the same sensor names.
+
+The setup is saved inside the unit as a hidden Wialon custom property called `epower_setup`. Wialon doesn't show custom properties on screen, so customers never see it. Saving needs the owner user to have the right to edit the unit's other properties ("Edit not mentioned properties").
+
+Customers see a generator's dashboard when they click it on the Generators page. To read live values, customer users need **Query reports or messages** on their units, as well as **View custom fields**.
+
 ## Files
 
 ```
@@ -21,7 +34,9 @@ css/app.css         styles
 js/config.js        settings: the only file you normally edit
 js/i18n.js          all text shown in the app (Arabic goes here later)
 js/wialon-api.js    sign-in and requests to Wialon
-js/units.js         unit list, generator field, unit inspector
+js/model.js         values, nameplate, warning limits (the generator model)
+js/views.js         generator list by site, dashboard, setup panel
+js/units.js         unit list, generator field, setup storage, live values
 js/demo-api.js      sample data for previewing without Wialon
 js/app.js           pages and behaviour
 ```
@@ -84,7 +99,10 @@ Don't give customers *Manage custom fields*. If you do, they'll see the Configur
 | Setting | What it does | Default |
 |---|---|---|
 | `GENERATOR_FIELD_NAME` / `GENERATOR_FIELD_VALUE` | The custom field that marks a generator. Matched without regard to capitals or extra spaces. | `E-POWER` / `Generator` |
-| `ADMIN_USERS` | User names allowed to open Configuration. Leave empty to allow anyone with Manage custom fields. | empty |
+| `ADMIN_USERS` | User names allowed to open Configuration. Leave empty to allow anyone with Manage custom fields. | ALBAWANI |
+| `SETUP_PROPERTY` | Hidden custom property that stores each generator's setup. | `epower_setup` |
+| `DEFAULT_NAMEPLATE` | Values filled into a new generator's nameplate. | 450 kVA, 360 kW, 60 Hz, 400 V, 24 V, 250 h |
+| `DETAIL_REFRESH_SECONDS` | How often an open generator page refreshes. | 30 |
 | `ONLINE_MINUTES` / `OFFLINE_HOURS` | Status colours: last data newer than ONLINE_MINUTES is Online, older than OFFLINE_HOURS is Offline, anything between is Delayed. | 10 / 24 |
 | `REFRESH_SECONDS` | Reload the list in the background. 0 turns it off. | 60 |
 | `ALLOWED_API_HOSTS` | Wialon servers the app may connect to. Protects customers from links that point at a fake server. | hst-api.wialon.com, gps.creationfms.net |

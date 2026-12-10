@@ -100,8 +100,8 @@
       if (anySite) {
         var tot = M.siteTotals(snaps);
         var parts = [t('site.running', { n: tot.running, total: tot.count })];
-        if (tot.hasKw) parts.push(fmt(tot.kw, 0) + ' kW' + (tot.kwRated ? ' / ' + fmt(tot.kwRated, 0) + ' kW' : ''));
-        if (tot.loadPct != null) parts.push(t('site.load', { pct: fmt(tot.loadPct, 0) }));
+        if (tot.hasKw) parts.push(fmt(tot.kw, 0) + ' kW' + (tot.kwRated ? ' / ' + fmt(tot.kwRated, 0) + ' kW' : '') + (tot.loadPct != null ? ' (' + fmt(tot.loadPct, 0) + '%)' : ''));
+        if (tot.hasKva) parts.push(fmt(tot.kva, 0) + ' kVA' + (tot.kvaRated ? ' / ' + fmt(tot.kvaRated, 0) + ' kVA' : '') + (tot.kvaPct != null ? ' (' + fmt(tot.kvaPct, 0) + '%)' : ''));
         if (tot.hasFuel) parts.push(fmt(tot.fuelRate, 1) + ' L/h');
         if (tot.hasKwh) parts.push(t('site.kwh', { kwh: fmt(tot.kwh, 0) }));
         head = '<div class="site-head"><span class="site-name"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-5.8-7-11a7 7 0 0114 0c0 5.2-7 11-7 11z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>' +
@@ -113,9 +113,13 @@
         var comms = window.Units.status(u);
         var load = snap.kwPct;
         var loadLevel = M.level(snap, 'kwPct', load);
-        var loadCell = snap.roles.kw != null
-          ? '<span class="loadbar" title="' + esc(t('detail.kwLoad')) + '"><span class="bar"><span class="fill ' + (loadLevel || '') + '" style="width:' + Math.max(0, Math.min(100, load || 0)).toFixed(0) + '%"></span></span>' +
-            '<span class="num">' + esc(fmt(snap.roles.kw, 0)) + ' kW' + (load != null ? ' · ' + esc(fmt(load, 0)) + '%' : '') + '</span></span>'
+        function bar(val, pct, lv, unit, title) {
+          return '<span class="loadbar" title="' + esc(title) + '"><span class="bar"><span class="fill ' + (lv || '') + '" style="width:' + Math.max(0, Math.min(100, pct || 0)).toFixed(0) + '%"></span></span>' +
+            '<span class="num">' + esc(fmt(val, 0)) + ' ' + unit + (pct != null ? ' · ' + esc(fmt(pct, 0)) + '%' : '') + '</span></span>';
+        }
+        var loadCell = snap.roles.kw != null || snap.roles.kva != null
+          ? (snap.roles.kw != null ? bar(snap.roles.kw, load, loadLevel, 'kW', t('detail.kwLoad')) : '') +
+            (snap.roles.kva != null ? bar(snap.roles.kva, snap.kvaPct, M.level(snap, 'kvaPct', snap.kvaPct), 'kVA', t('detail.kvaLoad')) : '')
           : '<span class="muted small">' + esc(snap.configured ? t('detail.noLoad') : t('list.notSetUp')) + '</span>';
         var fuel = snap.roles.fuelPct != null
           ? '<span class="num">' + esc(fmt(snap.roles.fuelPct, 0)) + '% ' + esc(t('list.fuelLevel')) + '</span>'
@@ -218,8 +222,8 @@
   function overviewHtml(ctx, snap) {
     var t = ctx.t, v = snap.roles, np = snap.np;
     var tiles = '<div class="tilerow">' +
-      roleTile(ctx, snap, 'kw', { foot: np.kw ? t('detail.ofRated', { x: fmt(np.kw, 0) + ' kW' }) : '' }) +
-      roleTile(ctx, snap, 'kva', { foot: np.kva ? t('detail.ofRated', { x: fmt(np.kva, 0) + ' kVA' }) : '' }) +
+      roleTile(ctx, snap, 'kw', { foot: loadFoot(ctx, snap.kwPct, np.kw, 'kW') }) +
+      roleTile(ctx, snap, 'kva', { foot: loadFoot(ctx, snap.kvaPct, np.kva, 'kVA') }) +
       roleTile(ctx, snap, 'hz') +
       roleTile(ctx, snap, 'pf', { foot: np.pfRated ? t('detail.ratedPf', { pf: fmt(np.pfRated, 2) }) : '' }) +
       roleTile(ctx, snap, 'kwh', { foot: t('detail.lifetimeMeter') }) +
@@ -246,10 +250,38 @@
     return tiles + '<div class="cols2">' + loadPanel + engine + '</div>';
   }
 
+  /** "26% of 366 kW rated" under a power tile. */
+  function loadFoot(ctx, pct, rated, unit) {
+    if (!rated) return '';
+    var r = fmt(rated, 0) + ' ' + unit;
+    return pct != null ? ctx.t('detail.pctOfRated', { pct: fmt(pct, 1), x: r }) : ctx.t('detail.ofRated', { x: r });
+  }
+
+  /** kW and kVA load against the rating, with headroom. */
+  function loadPanel(ctx, snap) {
+    var t = ctx.t, esc = ctx.esc, np = snap.np, v = snap.roles;
+    function row(label, pct, val, rated, unit) {
+      if (val == null) return '';
+      var lv = M.level(snap, 'kwPct', pct);
+      var w = Math.max(0, Math.min(100, pct || 0)).toFixed(0);
+      return '<div class="lrow"><span class="lk">' + esc(label) + '</span>' +
+        '<span class="lbar"><span class="fill ' + (lv || '') + '" style="width:' + w + '%"></span></span>' +
+        '<span class="lv">' + (pct != null ? esc(fmt(pct, 1)) + '%' : '—') + '</span>' +
+        '<span class="lx">' + esc(fmt(val, 1) + ' / ' + (rated ? fmt(rated, 0) : '—') + ' ' + unit) +
+        (rated ? ' · ' + esc(t('detail.headroomShort', { x: fmt(rated - val, 0) + ' ' + unit })) : '') + '</span></div>';
+    }
+    var rows = row(t('detail.kwLoad'), snap.kwPct, v.kw, np.kw, 'kW') + row(t('detail.kvaLoad'), snap.kvaPct, v.kva, np.kva, 'kVA');
+    if (!rows) return '';
+    return '<div class="panel"><div class="phead"><h3>' + esc(t('detail.load')) + '</h3><span class="hint">' + esc(t('detail.againstRating')) + '</span></div>' +
+      '<div class="pbody loadrows">' + rows + (np.kw && np.kva ? '' : '<p class="hint">' + esc(t('detail.needRating')) + '</p>') + '</div></div>';
+  }
+
   function electricalHtml(ctx, snap) {
     var t = ctx.t, esc = ctx.esc, v = snap.roles;
-    var tiles = '<div class="tilerow">' + roleTile(ctx, snap, 'kw') + roleTile(ctx, snap, 'kva') + roleTile(ctx, snap, 'kvar', { foot: '' }) +
-      roleTile(ctx, snap, 'hz') + roleTile(ctx, snap, 'pf', { foot: '' }) + '</div>';
+    var np = snap.np;
+    var tiles = '<div class="tilerow">' + roleTile(ctx, snap, 'kw', { foot: loadFoot(ctx, snap.kwPct, np.kw, 'kW') }) +
+      roleTile(ctx, snap, 'kva', { foot: loadFoot(ctx, snap.kvaPct, np.kva, 'kVA') }) + roleTile(ctx, snap, 'kvar', { foot: '' }) +
+      roleTile(ctx, snap, 'hz') + roleTile(ctx, snap, 'pf', { foot: '' }) + '</div>' + loadPanel(ctx, snap);
     var rows = [
       { label: t('phase.vll'), keys: ['vl12', 'vl23', 'vl31'], unit: 'V', imb: snap.vImbLL, imbKey: 'vImb' },
       { label: t('phase.vln'), keys: ['vl1n', 'vl2n', 'vl3n'], unit: 'V', imb: snap.vImbLN, imbKey: 'vImb' },

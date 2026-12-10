@@ -301,15 +301,18 @@
 
   // ---------- sites ----------
   function siteTotals(snaps) {
-    var t = { count: snaps.length, running: 0, kw: 0, kwRated: 0, fuelRate: 0, kwh: 0, hasKw: false, hasFuel: false, hasKwh: false };
+    var t = { count: snaps.length, running: 0, kw: 0, kwRated: 0, kva: 0, kvaRated: 0, fuelRate: 0, kwh: 0, hasKw: false, hasKva: false, hasFuel: false, hasKwh: false };
     snaps.forEach(function (s) {
       if (s.running === true) t.running++;
       if (s.roles.kw != null) { t.kw += s.roles.kw; t.hasKw = true; }
       if (s.np.kw) t.kwRated += s.np.kw;
+      if (s.roles.kva != null) { t.kva += s.roles.kva; t.hasKva = true; }
+      if (s.np.kva) t.kvaRated += s.np.kva;
       if (s.roles.fuelRate != null) { t.fuelRate += s.roles.fuelRate; t.hasFuel = true; }
       if (s.roles.kwh != null) { t.kwh += s.roles.kwh; t.hasKwh = true; }
     });
     t.loadPct = t.hasKw && t.kwRated ? t.kw / t.kwRated * 100 : null;
+    t.kvaPct = t.hasKva && t.kvaRated ? t.kva / t.kvaRated * 100 : null;
     return t;
   }
 

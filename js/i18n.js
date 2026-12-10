@@ -100,6 +100,8 @@
       'detail.noAlarm': 'no alarm',
       'detail.offlineNote': 'No recent data: the values below are the last ones received.',
       'detail.ofRated': 'of {x} rated',
+      'detail.pctOfRated': '{pct}% of {x} rated',
+      'detail.headroomShort': '{x} spare',
       'detail.ratedPf': 'rated {pf}',
       'detail.lifetimeMeter': 'lifetime meter',
       'detail.counter': 'counter',

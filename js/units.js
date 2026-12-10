@@ -14,12 +14,13 @@
   // Wialon data flags for avl_unit
   var FLAG = {
     BASE: 0x1,
+    CUSTOM_PROPS: 0x2,
     CUSTOM_FIELDS: 0x8,
     ADVANCED: 0x100,
     LAST_MESSAGE: 0x400,
     SENSORS: 0x1000
   };
-  var LIST_FLAGS = FLAG.BASE | FLAG.CUSTOM_FIELDS | FLAG.LAST_MESSAGE;
+  var LIST_FLAGS = FLAG.BASE | FLAG.CUSTOM_PROPS | FLAG.CUSTOM_FIELDS | FLAG.LAST_MESSAGE;
   var DETAIL_FLAGS = FLAG.BASE | FLAG.CUSTOM_FIELDS | FLAG.ADVANCED | FLAG.LAST_MESSAGE | FLAG.SENSORS;
 
   // Wialon returns this number when a sensor value cannot be calculated.
@@ -42,9 +43,18 @@
     return null;
   }
 
+  function findField(fields, name) {
+    var want = norm(name);
+    for (var i = 0; i < fields.length; i++) {
+      if (norm(fields[i].n) === want) return fields[i];
+    }
+    return null;
+  }
+
   function toUnit(item) {
     var fields = item.flds ? Object.keys(item.flds).map(function (k) { return item.flds[k]; }) : [];
     var field = findGeneratorField(fields);
+    var prp = item.prp || {};
     var lastTime = (item.lmsg && item.lmsg.t) || (item.pos && item.pos.t) || 0;
     return {
       id: item.id,
@@ -55,6 +65,7 @@
       genFieldId: field ? field.id : null,
       genFieldValue: field ? field.v : null,
       isGenerator: !!field && norm(field.v) === norm(CONFIG.GENERATOR_FIELD_VALUE),
+      setup: prp[CONFIG.SETUP_PROPERTY] ? window.Model.parseSetup(prp[CONFIG.SETUP_PROPERTY]) : null,
       lastTime: lastTime
     };
   }
@@ -168,10 +179,70 @@
     });
   }
 
+  /**
+   * Current sensor values for many units at once (one batch request per 25 units).
+   * Returns { unitId: { sensorId: value } }. A unit whose values can't be read is left out.
+   */
+  function loadLive(api, unitIds) {
+    var out = {};
+    var chunks = [];
+    for (var i = 0; i < unitIds.length; i += 25) chunks.push(unitIds.slice(i, i + 25));
+    return chunks.reduce(function (p, chunk) {
+      return p.then(function () {
+        return api.call('core/batch', {
+          params: chunk.map(function (id) {
+            return { svc: 'unit/calc_last_message', params: { unitId: id, sensors: [], flags: 0 } };
+          }),
+          flags: 0
+        }).then(function (res) {
+          (res || []).forEach(function (r, idx) {
+            if (r && typeof r === 'object' && !Array.isArray(r) && r.error == null) out[chunk[idx]] = r;
+          });
+        });
+      });
+    }, Promise.resolve()).then(function () { return out; });
+  }
+
+  /** A unit's sensors with their current values, for the Setup panel. */
+  function loadSensors(api, unitId) {
+    return api.call('core/search_item', { id: unitId, flags: FLAG.BASE | FLAG.SENSORS }).then(function (res) {
+      var item = res && res.item;
+      if (!item) throw window.ApiError('access', 7);
+      var sensors = item.sens ? Object.keys(item.sens).map(function (k) {
+        var s = item.sens[k];
+        return { id: s.id, name: s.n, type: s.t, param: s.p, unit: s.m, value: null };
+      }) : [];
+      sensors.sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+      return api.call('unit/calc_last_message', { unitId: unitId, sensors: [], flags: 0 })
+        .catch(function () { return {}; })
+        .then(function (values) {
+          sensors.forEach(function (s) {
+            var v = values ? values[s.id] : undefined;
+            s.value = typeof v === 'number' && v !== INVALID_VALUE ? v : null;
+          });
+          return { sensors: sensors, values: values || {} };
+        });
+    });
+  }
+
+  /** Save a generator's setup in its hidden custom property (not shown to customers in Wialon). */
+  function saveSetup(api, unit, setup) {
+    var text = window.Model.serializeSetup(setup);
+    return api.call('item/update_custom_property', {
+      itemId: unit.id, name: CONFIG.SETUP_PROPERTY, value: text
+    }).then(function () {
+      unit.setup = window.Model.parseSetup(text);
+      return unit;
+    });
+  }
+
   window.Units = {
     loadUnits: loadUnits,
     setGenerator: setGenerator,
     loadDetails: loadDetails,
+    loadLive: loadLive,
+    loadSensors: loadSensors,
+    saveSetup: saveSetup,
     status: status
   };
 })();

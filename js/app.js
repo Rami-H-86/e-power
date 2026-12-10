@@ -22,6 +22,9 @@
     configFilter: 'all', // 'all' | 'gen' | 'other'
     saving: {},
     loadingUnits: false,
+    live: {},            // unitId -> { sensorId: value }
+    view: null,          // null | { type: 'gen' | 'setup', id }
+    detailTab: 'overview',
     step: null,          // what the app was doing, shown with errors
     inspectId: null
   };
@@ -277,16 +280,60 @@
       var listed = state.mode === 'demo' || !admins.length || admins.indexOf(String(state.user.name).toLowerCase()) >= 0;
       state.isOwner = anyEditable && listed;
 
-      var hashPage = location.hash === '#configuration' ? 'config' : (location.hash === '#generators' ? 'customer' : null);
-      if (state.isOwner) {
-        state.page = hashPage || (units.some(function (u) { return u.isGenerator; }) ? 'customer' : 'config');
-      } else {
-        state.page = 'customer';
+      if (!location.hash && state.isOwner && !units.some(function (u) { return u.isGenerator; })) {
+        history.replaceState(null, '', location.pathname + location.search + '#configuration');
       }
+      readRoute();
       state.step = null;
       renderShell();
       startTimers();
+      return loadLive().then(function () { if (!state.view) renderList(); });
     }).catch(showError);
+  }
+
+  // ---------- routes: #generators, #configuration, #gen-<id>, #setup-<id> ----------
+  function readRoute() {
+    var h = location.hash || '';
+    var m = /^#(gen|setup)-(\d+)$/.exec(h);
+    if (m && (m[1] === 'gen' || state.isOwner)) {
+      state.view = { type: m[1], id: Number(m[2]) };
+      state.page = m[1] === 'setup' ? 'config' : 'customer';
+    } else {
+      state.view = null;
+      state.page = h === '#configuration' && state.isOwner ? 'config' : 'customer';
+    }
+  }
+
+  function go(hash) {
+    if (location.hash === hash) { readRoute(); renderPage(); return; }
+    location.hash = hash; // the hashchange listener renders the page
+  }
+
+  window.addEventListener('hashchange', function () {
+    if (!state.user) return;
+    readRoute();
+    closeInspector();
+    renderPage();
+    window.scrollTo(0, 0);
+  });
+
+  /** Current sensor values for the generators (all of them, or the given ids). */
+  function loadLive(ids) {
+    var list = ids || state.units.filter(function (u) { return u.isGenerator; }).map(function (u) { return u.id; });
+    if (!list.length) return Promise.resolve();
+    return Units.loadLive(api, list).then(function (map) {
+      Object.keys(map).forEach(function (id) { state.live[id] = map[id]; });
+    }).catch(function (e) {
+      if (e && e.kind === 'session') throw e;
+      // Values are optional: the lists still work without them.
+    });
+  }
+
+  function viewCtx() {
+    return {
+      api: api, state: state, esc: esc, t: t, toast: toast, errorMessage: errorMessage,
+      showError: showError, led: led, go: go, loadLive: loadLive
+    };
   }
 
   function startTimers() {
@@ -295,7 +342,7 @@
       refreshTimer = setInterval(function () { if (!document.hidden) reloadUnits(true); }, CONFIG.REFRESH_SECONDS * 1000);
     }
     // Keep "x minutes ago" and status colours current between reloads.
-    clockTimer = setInterval(function () { if (!document.hidden) renderList(); }, 30000);
+    clockTimer = setInterval(function () { if (!document.hidden && !state.view) renderList(); }, 30000);
   }
 
   function reloadUnits(silent) {
@@ -306,7 +353,10 @@
     if (btn) btn.classList.add('spinning');
     Units.loadUnits(api).then(function (units) {
       state.units = units;
-      renderList();
+      return loadLive();
+    }).then(function () {
+      if (!state.view) renderList();
+      else if (!silent && state.view.type === 'gen') renderPage();
       if (!silent) toast(t('nav.refresh') + ' ✓');
     }).catch(function (e) {
       if (e.kind === 'session') showError(e);
@@ -352,10 +402,7 @@
   }
 
   function goTo(page) {
-    state.page = page;
-    history.replaceState(null, '', location.pathname + location.search + (page === 'config' ? '#configuration' : '#generators'));
-    closeInspector();
-    renderPage();
+    go(page === 'config' ? '#configuration' : '#generators');
   }
 
   function renderPage() {
@@ -364,11 +411,15 @@
       b.classList.toggle('active', on);
       b.setAttribute('aria-current', on ? 'page' : 'false');
     });
+    if (window.Views) Views.stopDetail();
+    if (state.view && state.view.type === 'gen') return Views.renderDetail(document.getElementById('page'), viewCtx(), state.view.id);
+    if (state.view && state.view.type === 'setup' && state.isOwner) return Views.renderSetup(document.getElementById('page'), viewCtx(), state.view.id);
     if (state.page === 'config' && state.isOwner) renderConfigPage();
     else renderCustomerPage();
   }
 
   function renderList() {
+    if (state.view) return;
     if (state.page === 'config' && state.isOwner) renderConfigList();
     else renderCustomerList();
   }
@@ -398,12 +449,16 @@
     if (!list) return;
     var gens = state.units.filter(function (u) { return u.isGenerator; });
     var q = state.customerSearch.trim().toLowerCase();
-    var shown = q ? gens.filter(function (u) { return u.name.toLowerCase().indexOf(q) >= 0; }) : gens;
+    var shown = q ? gens.filter(function (u) {
+      return u.name.toLowerCase().indexOf(q) >= 0 || (u.setup && u.setup.site && u.setup.site.toLowerCase().indexOf(q) >= 0);
+    }) : gens;
 
     var online = gens.filter(function (u) { return Units.status(u) === 'online'; }).length;
+    var running = gens.filter(function (u) { return Model.isRunning(u.setup, state.live[u.id]) === true; }).length;
     document.getElementById('customer-summary').innerHTML = gens.length
       ? '<strong>' + esc(gens.length === 1 ? t('customer.count1') : t('customer.count', { n: gens.length })) + '</strong>' +
-        '<span class="summary-online">' + led('online') + esc(t('customer.online', { n: online })) + '</span>'
+        '<span class="summary-online">' + led('online') + esc(t('customer.online', { n: online })) + '</span>' +
+        '<span class="summary-online"><span class="run-dot" aria-hidden="true"></span>' + esc(t('customer.running', { n: running })) + '</span>'
       : '';
 
     if (!gens.length) {
@@ -419,14 +474,7 @@
       list.innerHTML = '<div class="empty"><p>' + esc(t('customer.noMatch', { q: state.customerSearch.trim() })) + '</p></div>';
       return;
     }
-    list.innerHTML = '<ul class="unit-list">' + shown.map(function (u) {
-      var s = Units.status(u);
-      return '<li class="unit-row">' + led(s) +
-        '<span class="unit-name">' + esc(u.name) + '</span>' +
-        '<span class="unit-status ' + s + '">' + esc(t('status.' + s)) + '</span>' +
-        '<span class="unit-time" title="' + esc(I18N.absoluteTime(u.lastTime)) + '">' + esc(I18N.relativeTime(u.lastTime)) + '</span>' +
-        '</li>';
-    }).join('') + '</ul>';
+    Views.renderGeneratorList(list, viewCtx(), shown);
   }
 
   // ---------- configuration page ----------
@@ -462,6 +510,8 @@
       if (sw) return toggleGenerator(Number(sw.dataset.toggle));
       var ins = e.target.closest('[data-inspect]');
       if (ins) return openInspector(Number(ins.dataset.inspect));
+      var su = e.target.closest('[data-setup]');
+      if (su) return go('#setup-' + su.dataset.setup);
     });
     renderConfigList();
   }
@@ -483,6 +533,7 @@
     list.innerHTML = '<div class="config-table" role="table">' +
       '<div class="config-head" role="row"><span role="columnheader">' + esc(t('config.colUnit')) + '</span>' +
       '<span role="columnheader">' + esc(t('config.colData')) + '</span>' +
+      '<span role="columnheader" class="col-setup">' + esc(t('config.colSetup')) + '</span>' +
       '<span role="columnheader" class="col-gen">' + esc(t('config.colGen')) + '</span></div>' +
       shown.map(function (u) {
         var s = Units.status(u);
@@ -494,6 +545,9 @@
           '<span role="cell" class="cell-name">' + led(s) +
           '<button class="link" data-inspect="' + u.id + '">' + esc(u.name) + '</button></span>' +
           '<span role="cell" class="cell-time" title="' + esc(I18N.absoluteTime(u.lastTime)) + '">' + esc(I18N.relativeTime(u.lastTime)) + '</span>' +
+          '<span role="cell" class="col-setup">' + (u.isGenerator && u.canEditFields
+            ? '<button class="btn small' + (u.setup ? ' ghost' : '') + '" data-setup="' + u.id + '">' + esc(u.setup ? t('setup.edit') : t('setup.open')) + '</button>'
+            : '') + '</span>' +
           '<span role="cell" class="col-gen">' + (u.canEditFields ? '' : '<small class="muted">' + esc(t('config.noRights')) + '</small>') + sw + '</span>' +
           '</div>';
       }).join('') + '</div>';

@@ -25,6 +25,17 @@ window.EPOWER_CONFIG = {
   GENERATOR_FIELD_NAME: 'E-POWER',
   GENERATOR_FIELD_VALUE: 'Generator',
 
+  // Hidden unit custom property that holds a generator's setup (nameplate, site, sensor mapping).
+  // Written by the Setup panel. Wialon does not show custom properties on screen, so customers
+  // never see it, but the app can read it for them.
+  SETUP_PROPERTY: 'epower_setup',
+
+  // Defaults filled into a new generator's nameplate. Correct them in Setup.
+  DEFAULT_NAMEPLATE: { kva: 450, kw: 360, hz: 60, v: 400, dc: 24, svc: 250 },
+
+  // How often an open generator page refreshes its live values, in seconds.
+  DETAIL_REFRESH_SECONDS: 30,
+
   // Optional: Wialon user names allowed to open the Configuration page.
   // Leave empty to show it to any user who can manage custom fields on a unit.
   // Example: ['epower_admin', 'support']

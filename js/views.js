@@ -229,7 +229,7 @@
       roleTile(ctx, snap, 'kwh', { foot: t('detail.lifetimeMeter') }) +
       '</div>';
     var loadLevel = M.level(snap, 'kwPct', snap.kwPct);
-    var loadPanel = '<div class="panel"><div class="phead"><h3>' + ctx.esc(t('detail.load')) + '</h3><span class="hint">' + ctx.esc(t('detail.againstRating')) + '</span></div>' +
+    var loadPanel = '<div class="panel"><div class="phead"><h3>' + ctx.esc(t('detail.load')) + '</h3></div>' +
       '<div class="pbody gaugewrap"><div class="gauge">' + gauge(snap.kwPct, loadLevel) +
       '<div class="mid"><div class="p">' + ctx.esc(snap.kwPct == null ? '—' : fmt(snap.kwPct, 0) + '%') + '</div><div class="l">' + ctx.esc(t('detail.kwLoad')) + '</div></div></div>' +
       '<div class="gaugefacts">' +
@@ -272,7 +272,7 @@
     }
     var rows = row(t('detail.kwLoad'), snap.kwPct, v.kw, np.kw, 'kW') + row(t('detail.kvaLoad'), snap.kvaPct, v.kva, np.kva, 'kVA');
     if (!rows) return '';
-    return '<div class="panel"><div class="phead"><h3>' + esc(t('detail.load')) + '</h3><span class="hint">' + esc(t('detail.againstRating')) + '</span></div>' +
+    return '<div class="panel"><div class="phead"><h3>' + esc(t('detail.load')) + '</h3></div>' +
       '<div class="pbody loadrows">' + rows + (np.kw && np.kva ? '' : '<p class="hint">' + esc(t('detail.needRating')) + '</p>') + '</div></div>';
   }
 

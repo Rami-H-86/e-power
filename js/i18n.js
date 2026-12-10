@@ -109,7 +109,7 @@
       'detail.againstRating': 'against rating',
       'detail.kwLoad': 'kW load',
       'detail.kvaLoad': 'kVA load',
-      'detail.headroom': 'Headroom',
+      'detail.headroom': 'Spare capacity',
       'detail.needRating': 'Enter the rated kW and kVA in Setup to see load %.',
       'detail.noLoad': 'No load value',
       'detail.engineSnap': 'Engine and fuel',

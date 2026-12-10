@@ -62,9 +62,7 @@
       case 'access': return t('error.access');
       case 'token': return t('error.token');
       case 'network': return t('error.network');
-      case 'api':
-        if (Number(e.code) === 5 && state.step === 'signin' && location.protocol !== 'https:') return t('error.httpSignin');
-        return t('error.generic', { code: e.code });
+      case 'api': return t('error.generic', { code: e.code });
       default: return t('error.unknown', { reason: (e && e.message) || String(e) });
     }
   }
@@ -136,7 +134,6 @@
       '<main class="center-screen"><section class="panel narrow">' + brandBlock() +
       '<h1 class="screen-title">' + esc(t('login.title')) + '</h1>' +
       '<p class="screen-text">' + esc(t('login.intro')) + '</p>' +
-      (location.protocol !== 'https:' ? '<p class="notice">' + esc(t('login.httpNotice')) + '</p>' : '') +
       (errorText ? '<p class="inline-error" role="alert">' + esc(errorText) + '</p>' : '') +
       (errorObj && errorDetails(errorObj) ? '<pre class="details">' + esc(errorDetails(errorObj)) + '</pre>' : '') +
       (canOauth ? '<button class="btn primary wide" type="button" data-act="oauth">' + esc(t('login.oauth')) + '</button>' +

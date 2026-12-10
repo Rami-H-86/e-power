@@ -28,7 +28,7 @@ window.EPOWER_CONFIG = {
   // Optional: Wialon user names allowed to open the Configuration page.
   // Leave empty to show it to any user who can manage custom fields on a unit.
   // Example: ['epower_admin', 'support']
-  ADMIN_USERS: [],
+  ADMIN_USERS: ['ALBAWANI'],
 
   // Status colours in the unit lists.
   ONLINE_MINUTES: 10,   // last data newer than this = Online

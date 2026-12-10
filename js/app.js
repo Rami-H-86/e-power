@@ -274,7 +274,7 @@
       state.units = units;
       var anyEditable = units.some(function (u) { return u.canEditFields; });
       var admins = (CONFIG.ADMIN_USERS || []).map(function (s) { return String(s).toLowerCase(); });
-      var listed = !admins.length || admins.indexOf(String(state.user.name).toLowerCase()) >= 0;
+      var listed = state.mode === 'demo' || !admins.length || admins.indexOf(String(state.user.name).toLowerCase()) >= 0;
       state.isOwner = anyEditable && listed;
 
       var hashPage = location.hash === '#configuration' ? 'config' : (location.hash === '#generators' ? 'customer' : null);

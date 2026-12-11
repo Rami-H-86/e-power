@@ -1,6 +1,6 @@
 # E-POWER — generator monitoring app for Wialon Hosting
 
-Stage 2b: generator setup, live dashboard, generators grouped by site, and figures for a chosen period (energy, fuel, running hours, starts, load and charts).
+Stage 2c: generator setup, live dashboard, generators grouped by site, figures for a chosen period, and report download (Excel and PDF).
 
 ## What it does now
 
@@ -41,6 +41,23 @@ How the figures are worked out, from the messages Wialon stores:
 
 Customer users need **Query reports or messages** on their units to see period figures.
 
+## Report download (Stage 2c)
+
+Next to the period picker there are **Excel** and **PDF** buttons ("Download report").
+- **On the Generators page** the report covers the generators shown (all of them, or those matching the search).
+- **On a generator's Period tab** it covers that generator only.
+- Customers and the owner can both download, each for the generators they can see.
+
+| | Excel | PDF |
+|---|---|---|
+| Summary | Sheet "Summary": one row per generator with rated kW/kVA, kWh, fuel, running hours, starts, L/kWh, average and peak load (kW and %), site totals and a total for all generators | Page 1: the same summary |
+| Day by day | Sheet "Daily": one row per generator per day (real dates, ready for filters and pivot tables) | One page per generator: key figures, load and fuel-consumption charts, and the daily table with totals |
+| Sites | Sheet "Site daily" for sites with several generators | One page per site with daily site totals |
+
+When the period is one day (Today, Yesterday, or one custom day), rows are **per hour** instead of per day.
+
+The company name at the top comes from `REPORT_COMPANY` in `js/config.js`. Report files are made in the browser: nothing is sent anywhere. The PDF library (jsPDF, in `js/lib/`) loads only when someone downloads a PDF.
+
 ## Files
 
 ```
@@ -51,7 +68,10 @@ js/i18n.js          all text shown in the app (Arabic goes here later)
 js/wialon-api.js    sign-in and requests to Wialon
 js/model.js         values, nameplate, warning limits (the generator model)
 js/views.js         generator list by site, dashboard, period tab, setup panel
-js/period.js        period figures and charts from Wialon message history
+js/period.js        period figures, day/hour rows and charts from Wialon message history
+js/reports.js       Excel and PDF reports
+js/xlsx.js          small Excel file writer
+js/lib/             jsPDF and jsPDF-AutoTable (MIT licence), used for PDF reports
 js/units.js         unit list, generator field, setup storage, live values
 js/demo-api.js      sample data for previewing without Wialon
 js/app.js           pages and behaviour
@@ -119,6 +139,7 @@ Don't give customers *Manage custom fields*. If you do, they'll see the Configur
 | `SETUP_PROPERTY` | Hidden custom property that stores each generator's setup. | `epower_setup` |
 | `DEFAULT_NAMEPLATE` | Values filled into a new generator's nameplate. | 450 kVA, 360 kW, 60 Hz, 400 V, 24 V, 250 h |
 | `DETAIL_REFRESH_SECONDS` | How often an open generator page refreshes. | 30 |
+| `REPORT_COMPANY` | Name printed at the top of Excel and PDF reports. | AL BAWANI COMPANY |
 | `WEEK_START` | First day of "This week" until it's chosen in Configuration → Report settings. 0 = Sunday, 1 = Monday, 6 = Saturday. | 1 |
 | `ONLINE_MINUTES` / `OFFLINE_HOURS` | Status colours: last data newer than ONLINE_MINUTES is Online, older than OFFLINE_HOURS is Offline, anything between is Delayed. | 10 / 24 |
 | `REFRESH_SECONDS` | Reload the list in the background. 0 turns it off. | 60 |
@@ -141,6 +162,6 @@ If you change `GENERATOR_FIELD_NAME` after marking units, units with the old fie
 
 ## Next stages
 
-- Reports with Excel / PDF export.
+- Scheduled reports by email would need a server (Wialon's own report scheduler is an option).
 - Alarms (needs the controller's alarm code list) and maintenance.
 - Arabic (right-to-left). The layout already supports it; only translations need adding in `js/i18n.js`.

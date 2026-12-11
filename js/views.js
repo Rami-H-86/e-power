@@ -215,7 +215,7 @@
   }
 
   /** Period picker: a select plus date fields for custom dates. Calls onChange when the period changes. */
-  function mountPicker(el, ctx, onChange) {
+  function mountPicker(el, ctx, onChange, getUnits, fileLabel) {
     var state = ctx.state, esc = ctx.esc, t = ctx.t;
     var p = state.period || (state.period = { key: 'today', custom: {} });
     function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -228,7 +228,10 @@
       '<label><span>' + esc(t('period.from')) + '</span><input type="date" data-pfrom max="' + today + '" value="' + esc(p.custom.from || '') + '"></label>' +
       '<label><span>' + esc(t('period.to')) + '</span><input type="date" data-pto max="' + today + '" value="' + esc(p.custom.to || '') + '"></label>' +
       '<button class="btn small" data-papply>' + esc(t('period.apply')) + '</button></span>' +
-      '<span class="prange">' + esc(I18N.rangeText(r.from, r.to)) + '</span></div>';
+      '<span class="prange">' + esc(I18N.rangeText(r.from, r.to)) + '</span>' +
+      (getUnits ? '<span class="pdown"><span>' + esc(t('report.download')) + '</span>' +
+        '<button class="btn small" data-rep="xlsx">' + esc(t('report.excel')) + '</button>' +
+        '<button class="btn small" data-rep="pdf">' + esc(t('report.pdf')) + '</button></span>' : '') + '</div>';
     var sel = el.querySelector('[data-pkey]'), box = el.querySelector('.pcustom');
     sel.addEventListener('change', function () {
       p.key = sel.value;
@@ -240,6 +243,17 @@
       } else box.hidden = true;
       el.querySelector('.prange').textContent = I18N.rangeText(currentRange(state).from, currentRange(state).to);
       onChange();
+    });
+    el.querySelectorAll('[data-rep]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var units = getUnits().filter(function (u) { return u.isGenerator; });
+        window.Reports.run({
+          api: ctx.api, units: units, range: currentRange(state), format: b.dataset.rep,
+          periodLabel: t('period.' + p.key), user: state.user && state.user.name,
+          fileLabel: typeof fileLabel === 'function' ? fileLabel(units) : fileLabel,
+          onError: function (e) { if (e && e.kind === 'session') ctx.showError(e); else ctx.toast(t('report.failedFile') + (e && e.message ? ': ' + e.message : '')); }
+        });
+      });
     });
     el.querySelector('[data-papply]').addEventListener('click', function () {
       var a = el.querySelector('[data-pfrom]').value, b = el.querySelector('[data-pto]').value;
@@ -308,7 +322,7 @@
       if (!box) { stopDetail(); return; }
       box.innerHTML = detailHtml(ctx, u, tab, function () { if (tab === 'period') draw(); });
       var pb = box.querySelector('#dperiod-bar');
-      if (pb) mountPicker(pb, ctx, draw);
+      if (pb) mountPicker(pb, ctx, draw, function () { return [u]; }, u.name);
       box.querySelectorAll('[data-tab]').forEach(function (b) {
         b.addEventListener('click', function () {
           tab = b.dataset.tab; ctx.state.detailTab = tab; draw();

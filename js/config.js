@@ -36,6 +36,9 @@ window.EPOWER_CONFIG = {
   // How often an open generator page refreshes its live values, in seconds.
   DETAIL_REFRESH_SECONDS: 30,
 
+  // Name printed at the top of downloaded reports (Excel and PDF).
+  REPORT_COMPANY: 'AL BAWANI COMPANY',
+
   // First day of "This week" until the owner chooses one in Configuration → Report settings.
   // 0 = Sunday, 1 = Monday, 6 = Saturday.
   WEEK_START: 1,

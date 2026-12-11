@@ -60,26 +60,32 @@
   }
 
   /**
-   * Increase of a counter over the period, counting only plausible increases.
+   * Increases of a counter, counting only plausible ones: a list of [fromTime, toTime, increase].
    * maxPerSec: the fastest the counter can really grow; anything faster, any drop, and
    * zero readings are treated as glitches. A new level is accepted if the next reading confirms it.
+   * Returns null when there are no readings at all.
    */
-  function counterDelta(buckets, maxPerSec, tol) {
+  function counterSteps(buckets, maxPerSec, tol) {
     var pts = edgePoints(buckets).filter(function (p) { return p[1] > 0; });
-    if (pts.length < 2) return pts.length ? 0 : null;
+    if (!pts.length) return null;
     tol = tol || 0;
-    var base = pts[0], pending = null, sum = 0;
+    var base = pts[0], pending = null, steps = [];
     function ok(from, to) {
       var d = to[1] - from[1];
       return d >= 0 && d <= maxPerSec * Math.max(1, to[0] - from[0]) + tol;
     }
     for (var i = 1; i < pts.length; i++) {
       var p = pts[i];
-      if (ok(base, p)) { sum += p[1] - base[1]; base = p; pending = null; continue; }
-      if (pending && ok(pending, p)) { sum += p[1] - pending[1]; base = p; pending = null; continue; } // new level confirmed (meter reset or replaced)
+      if (ok(base, p)) { if (p[1] > base[1]) steps.push([base[0], p[0], p[1] - base[1]]); base = p; pending = null; continue; }
+      if (pending && ok(pending, p)) { if (p[1] > pending[1]) steps.push([pending[0], p[0], p[1] - pending[1]]); base = p; pending = null; continue; } // new level confirmed (meter reset or replaced)
       pending = p;
     }
-    return sum;
+    return steps;
+  }
+
+  function counterDelta(buckets, maxPerSec, tol) {
+    var steps = counterSteps(buckets, maxPerSec, tol);
+    return steps == null ? null : steps.reduce(function (a, x) { return a + x[2]; }, 0);
   }
 
   /** Chart points: time in the middle of each bucket, with min, max and average. */
@@ -96,28 +102,37 @@
    * Inside a bucket we know the first and last state and whether both states occurred (min/max);
    * a partly-running stretch counts as half. Gaps over an hour without messages are not counted.
    */
-  function runStats(buckets, rule) {
+  function runStats(buckets, rule, onSpan, onStart) {
     var x = Number(rule.x) || 0;
     function on(v) { return rule.op === '=' ? Math.abs(v - x) < 1e-9 : v > x; }
     var secs = 0, starts = 0, prev = null;
     function span(a, b, sa, sb, mixed) {
-      var d = b - a;
+      var d = b - a, w = 0;
       if (d <= 0) return;
-      if (sa && sb && !mixed) secs += d;
-      else if (sa || sb || mixed) secs += d / 2;
+      if (sa && sb && !mixed) w = 1;
+      else if (sa || sb || mixed) w = 0.5;
+      if (!w) return;
+      secs += d * w;
+      if (onSpan) onSpan(a, b, w);
     }
+    function start(t) { starts++; if (onStart) onStart(t); }
     (buckets || []).forEach(function (b) {
       if (!b.left || !b.right || !valid(b.left[1]) || !valid(b.right[1])) return;
       var l = on(b.left[1]), r = on(b.right[1]);
-      var lo = valid(b.bottom[1]) ? on(b.bottom[1]) : l, hi = valid(b.top[1]) ? on(b.top[1]) : r;
-      var mixed = lo !== hi;
+      // lowest/highest can come from the next message when there are fewer messages than steps:
+      // only use them when they fall inside this step
+      var seenOn = l || r, seenOff = !l || !r;
+      [b.bottom, b.top].forEach(function (q) {
+        if (q && valid(q[1]) && q[0] >= b.left[0] && q[0] <= b.right[0]) { if (on(q[1])) seenOn = true; else seenOff = true; }
+      });
+      var mixed = seenOn && seenOff;
       if (prev) {
         if (b.left[0] - prev.t <= 3600) span(prev.t, b.left[0], prev.s, l, false);
-        if (!prev.s && l) starts++;
+        if (!prev.s && l) start(b.left[0]);
       }
       span(b.left[0], b.right[0], l, r, mixed);
-      if (!l && r) starts++;
-      else if (mixed && l === r) starts++; // stopped and started again, or started and stopped again
+      if (!l && r) start((b.left[0] + b.right[0]) / 2);
+      else if (mixed && l === r) start((b.left[0] + b.right[0]) / 2); // stopped and started again, or started and stopped again
       prev = { t: b.right[0], s: r };
     });
     return { hours: secs / 3600, starts: starts };
@@ -148,41 +163,9 @@
     return e && e[0] && e[0].length ? { ids: e[0], f: Number(e[1]) || 1 } : null;
   }
 
-  /**
-   * Period figures for one generator.
-   * mode 'totals' (lists): counters + running only.  mode 'full' (dashboard): also chart series.
-   */
-  function load(api, unit, r, mode) {
-    var setup = unit.setup;
-    var key = unit.id + ':' + r.from + ':' + r.to + ':' + mode;
-    var hit = cache[key];
-    var fresh = Date.now() / 1000 - r.to > 3600; // a closed period never changes
-    if (hit && (fresh || Date.now() - hit.at < 5 * 60 * 1000)) return Promise.resolve(hit.res);
-    if (!hit && mode === 'totals') {
-      // a full result for the same period also has the totals
-      var full = cache[unit.id + ':' + r.from + ':' + r.to + ':full'];
-      if (full && (fresh || Date.now() - full.at < 5 * 60 * 1000)) return Promise.resolve(full.res);
-    }
-
-    var np = M.nameplate(setup);
-    var roles = {
-      kwh: sensorsOf(setup, 'kwh'), fuelTotal: sensorsOf(setup, 'fuelTotal'), hours: sensorsOf(setup, 'hours'),
-      kw: sensorsOf(setup, 'kw'), kva: sensorsOf(setup, 'kva'), fuelRate: sensorsOf(setup, 'fuelRate')
-    };
-    var run = setup && setup.run && setup.run.s && setup.run.s.length ? setup.run : null;
-    var full = mode === 'full';
-    var want = {}; // sensorId -> width
-    function need(role, w) { if (role) role.ids.forEach(function (id) { want[id] = Math.max(want[id] || 0, w); }); }
-    // counters: finer steps, because a counter that reads 0 while stopped hides the running time inside a step
-    need(roles.kwh, full ? 1000 : 600);
-    need(roles.fuelTotal, full ? 1000 : 600);
-    need(roles.hours, full ? 1000 : 600);
-    need(roles.kw, 300);
-    need(roles.kva, full ? 300 : 150);
-    if (full || !roles.fuelTotal) need(roles.fuelRate, 300);
-    if (run) want[run.s[0]] = Math.max(want[run.s[0]] || 0, full ? 1500 : 600);
+  /** Load the period's messages and get thinned-out series for the wanted sensors ({ sensorId: width }). */
+  function fetchRaw(api, unit, r, want) {
     var ids = Object.keys(want).map(Number);
-
     return enqueue(function () {
       return api.call('messages/load_interval', { itemId: unit.id, timeFrom: r.from, timeTo: r.to, flags: 0, flagsMask: 0xFF00, loadCount: 0 })
         .then(function (li) {
@@ -207,7 +190,180 @@
         }, function (e) {
           return api.call('messages/unload', {}).catch(function () {}).then(function () { throw e; });
         });
-    }).then(function (raw) {
+    });
+  }
+
+  function rolesOf(setup) {
+    return {
+      kwh: sensorsOf(setup, 'kwh'), fuelTotal: sensorsOf(setup, 'fuelTotal'), hours: sensorsOf(setup, 'hours'),
+      kw: sensorsOf(setup, 'kw'), kva: sensorsOf(setup, 'kva'), fuelRate: sensorsOf(setup, 'fuelRate')
+    };
+  }
+
+  // ---------- day-by-day (or hour-by-hour) rows for reports ----------
+  /** Row boundaries: hours when the period is one day or less, otherwise local days. */
+  function bins(r) {
+    var hourly = r.to - r.from <= 86400 + 3600;
+    var out = [], d = new Date(r.from * 1000);
+    if (hourly) d.setMinutes(0, 0, 0); else d.setHours(0, 0, 0, 0);
+    while (d.getTime() / 1000 < r.to && out.length < 400) {
+      var a = Math.max(r.from, d.getTime() / 1000);
+      if (hourly) d.setHours(d.getHours() + 1); else d.setDate(d.getDate() + 1);
+      out.push({ from: a, to: Math.min(r.to, d.getTime() / 1000) });
+    }
+    return { hourly: hourly, list: out };
+  }
+
+  function loadBreakdown(api, unit, r) {
+    var key = unit.id + ':' + r.from + ':' + r.to + ':rows';
+    var hit = cache[key];
+    if (hit && (Date.now() / 1000 - r.to > 3600 || Date.now() - hit.at < 5 * 60 * 1000)) return Promise.resolve(hit.res);
+    var setup = unit.setup, np = M.nameplate(setup), roles = rolesOf(setup);
+    var run = setup && setup.run && setup.run.s && setup.run.s.length ? setup.run : null;
+    var B = bins(r);
+    var span = r.to - r.from;
+    var w = B.hourly ? Math.min(1500, Math.max(300, Math.ceil(span / 120))) : Math.min(4000, Math.max(300, Math.ceil(span / 900)));
+    var want = {};
+    ['kwh', 'fuelTotal', 'hours', 'kw', 'kva', 'fuelRate'].forEach(function (k) {
+      if (roles[k]) roles[k].ids.forEach(function (id) { want[id] = w; });
+    });
+    if (run) want[run.s[0]] = w;
+    return fetchRaw(api, unit, r, want).then(function (raw) {
+      var res = computeRows(raw, roles, run, np, r, B);
+      cache[key] = { at: Date.now(), res: res };
+      return res;
+    });
+  }
+
+  function computeRows(raw, roles, run, np, r, B) {
+    var S = raw.series, rows = B.list.map(function (b) {
+      return { from: b.from, to: b.to, kwh: null, fuel: null, hours: null, starts: null, peakKw: null, peakKva: null };
+    });
+    function binOf(t) {
+      for (var i = 0; i < rows.length; i++) if (t >= rows[i].from && t < rows[i].to) return i;
+      return t >= r.to ? rows.length - 1 : 0;
+    }
+    function add(field, i, v) { rows[i][field] = (rows[i][field] || 0) + v; }
+    /** Spread an amount over the rows in proportion to how much of [a, b] falls in each. */
+    function spread(field, a, b, v) {
+      if (b <= a) { add(field, binOf(b), v); return; }
+      for (var i = 0; i < rows.length; i++) {
+        var o = Math.min(b, rows[i].to) - Math.max(a, rows[i].from);
+        if (o > 0) add(field, i, v * o / (b - a));
+      }
+    }
+    function zero(field) { rows.forEach(function (x) { if (x[field] == null) x[field] = 0; }); }
+    var ratedKw = np.kw || (np.kva ? np.kva * 0.8 : 5000);
+    function counter(role, field, maxPerSec, tol) {
+      if (!role) return false;
+      var f = Math.abs(role.f) || 1, all = [];
+      for (var i = 0; i < role.ids.length; i++) {
+        var st = counterSteps(S[role.ids[i]], maxPerSec / f, tol / f);
+        if (st == null) return false;
+        all = all.concat(st);
+      }
+      zero(field);
+      all.forEach(function (x) { spread(field, x[0], x[1], x[2] * role.f); });
+      return true;
+    }
+    function series(role) {
+      if (!role) return null;
+      var parts = role.ids.map(function (id) { return chartPoints(S[id] || []); });
+      if (parts.some(function (p) { return !p.length; })) return null;
+      if (parts.length === 1) return parts[0].map(function (p) { return { t: p.t, t0: p.t0, t1: p.t1, min: p.min * role.f, max: p.max * role.f, avg: p.avg * role.f }; });
+      var n = parts[0].length;
+      if (parts.some(function (p) { return p.length !== n; })) return null;
+      return parts[0].map(function (p, i) {
+        var q = { t: p.t, t0: p.t0, t1: p.t1, min: 0, max: 0, avg: 0 };
+        parts.forEach(function (pp) { q.min += pp[i].min; q.max += pp[i].max; q.avg += pp[i].avg; });
+        q.min *= role.f; q.max *= role.f; q.avg *= role.f;
+        return q;
+      });
+    }
+    function integrateInto(points, field) {
+      zero(field);
+      for (var i = 1; i < points.length; i++) {
+        var dt = (points[i].t - points[i - 1].t) / 3600;
+        if (dt > 0 && dt < 6) spread(field, points[i - 1].t, points[i].t, (points[i].avg + points[i - 1].avg) / 2 * dt);
+      }
+    }
+    var kwS = series(roles.kw), kvaS = series(roles.kva), fuelS = series(roles.fuelRate);
+    var out = { count: raw.count, from: r.from, to: r.to, hourly: B.hourly, rows: rows, np: np, kwChart: kwS, kvaChart: kvaS, fuelChart: fuelS };
+
+    out.kwhSource = counter(roles.kwh, 'kwh', ratedKw * 1.6 / 3600, 1) ? 'counter' : null;
+    if (!out.kwhSource && kwS && kwS.length > 1) { integrateInto(kwS, 'kwh'); out.kwhSource = 'estimate'; }
+    out.fuelSource = counter(roles.fuelTotal, 'fuel', ratedKw * 0.6 * 1.6 / 3600, 0.5) ? 'counter' : null;
+    if (!out.fuelSource && fuelS && fuelS.length > 1) { integrateInto(fuelS, 'fuel'); out.fuelSource = 'estimate'; }
+
+    var hoursCounted = counter(roles.hours, 'hours', 1.2 / 3600, 0.05);
+    var hoursTotal = rows.reduce(function (a, x) { return a + (x.hours || 0); }, 0);
+    if (hoursCounted && hoursTotal > 0) out.hoursSource = 'counter';
+    if (run && S[run.s[0]]) {
+      var useState = !(hoursCounted && hoursTotal > 0);
+      if (useState) rows.forEach(function (x) { x.hours = 0; });
+      zero('starts');
+      runStats(S[run.s[0]], run,
+        useState ? function (a, b, wt) { spread('hours', a, b, (b - a) * wt / 3600); } : null,
+        function (t) { add('starts', binOf(t), 1); });
+      if (useState) out.hoursSource = 'state';
+    }
+    function peaks(points, field) {
+      if (!points) return;
+      points.forEach(function (p) { var i = binOf(p.t); if (rows[i][field] == null || p.max > rows[i][field]) rows[i][field] = p.max; });
+    }
+    peaks(kwS, 'peakKw');
+    peaks(kvaS, 'peakKva');
+    rows.forEach(function (x) { finish(x, np); });
+    // totals = sum of the rows, so the report always adds up
+    var tot = { from: r.from, to: r.to, kwh: null, fuel: null, hours: null, starts: null, peakKw: null, peakKva: null };
+    rows.forEach(function (x) {
+      ['kwh', 'fuel', 'hours', 'starts'].forEach(function (k) { if (x[k] != null) tot[k] = (tot[k] || 0) + x[k]; });
+      ['peakKw', 'peakKva'].forEach(function (k) { if (x[k] != null && (tot[k] == null || x[k] > tot[k])) tot[k] = x[k]; });
+    });
+    out.total = finish(tot, np);
+    return out;
+  }
+
+  function finish(x, np) {
+    x.avgKw = x.kwh != null && x.hours > 0.05 ? x.kwh / x.hours : null;
+    x.avgKwPct = x.avgKw != null && np.kw ? x.avgKw / np.kw * 100 : null;
+    x.peakKwPct = x.peakKw != null && np.kw ? x.peakKw / np.kw * 100 : null;
+    x.peakKvaPct = x.peakKva != null && np.kva ? x.peakKva / np.kva * 100 : null;
+    x.lPerKwh = x.fuel != null && x.kwh > 1 ? x.fuel / x.kwh : null;
+    return x;
+  }
+
+  /**
+   * Period figures for one generator.
+   * mode 'totals' (lists): counters + running only.  mode 'full' (dashboard): also chart series.
+   */
+  function load(api, unit, r, mode) {
+    var setup = unit.setup;
+    var key = unit.id + ':' + r.from + ':' + r.to + ':' + mode;
+    var hit = cache[key];
+    var fresh = Date.now() / 1000 - r.to > 3600; // a closed period never changes
+    if (hit && (fresh || Date.now() - hit.at < 5 * 60 * 1000)) return Promise.resolve(hit.res);
+    if (!hit && mode === 'totals') {
+      // a full result for the same period also has the totals
+      var full = cache[unit.id + ':' + r.from + ':' + r.to + ':full'];
+      if (full && (fresh || Date.now() - full.at < 5 * 60 * 1000)) return Promise.resolve(full.res);
+    }
+
+    var np = M.nameplate(setup);
+    var roles = rolesOf(setup);
+    var run = setup && setup.run && setup.run.s && setup.run.s.length ? setup.run : null;
+    var full = mode === 'full';
+    var want = {}; // sensorId -> width
+    function need(role, w) { if (role) role.ids.forEach(function (id) { want[id] = Math.max(want[id] || 0, w); }); }
+    // counters: finer steps, because a counter that reads 0 while stopped hides the running time inside a step
+    need(roles.kwh, full ? 1000 : 600);
+    need(roles.fuelTotal, full ? 1000 : 600);
+    need(roles.hours, full ? 1000 : 600);
+    need(roles.kw, 300);
+    need(roles.kva, full ? 300 : 150);
+    if (full || !roles.fuelTotal) need(roles.fuelRate, 300);
+    if (run) want[run.s[0]] = Math.max(want[run.s[0]] || 0, full ? 1500 : 600);
+    return fetchRaw(api, unit, r, want).then(function (raw) {
       var res = compute(raw, roles, run, np, r);
       cache[key] = { at: Date.now(), res: res };
       return res;
@@ -375,5 +531,5 @@
     return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + (opts.label || '') + '">' + grid + band + line + ref + '</svg>';
   }
 
-  window.Period = { clear: function () { cache = {}; }, KEYS: KEYS, range: range, load: load, sum: sum, chartSvg: chartSvg, counterDelta: counterDelta, runStats: runStats };
+  window.Period = { loadBreakdown: loadBreakdown, bins: bins, clear: function () { cache = {}; }, KEYS: KEYS, range: range, load: load, sum: sum, chartSvg: chartSvg, counterDelta: counterDelta, runStats: runStats };
 })();

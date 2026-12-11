@@ -442,18 +442,28 @@
       state.customerSearch = e.target.value;
       renderCustomerList();
     });
-    if (state.units.some(function (u) { return u.isGenerator; })) Views.mountPicker(page.querySelector('#period-bar'), viewCtx(), renderCustomerList);
+    if (state.units.some(function (u) { return u.isGenerator; })) {
+      Views.mountPicker(page.querySelector('#period-bar'), viewCtx(), renderCustomerList, shownGenerators, function (units) {
+        return units.length === 1 ? units[0].name : 'report';
+      });
+    }
     renderCustomerList();
+  }
+
+  /** Generators on the Generators page after the search filter (the report covers these). */
+  function shownGenerators() {
+    var gens = state.units.filter(function (u) { return u.isGenerator; });
+    var q = (state.customerSearch || '').trim().toLowerCase();
+    return q ? gens.filter(function (u) {
+      return u.name.toLowerCase().indexOf(q) >= 0 || (u.setup && u.setup.site && u.setup.site.toLowerCase().indexOf(q) >= 0);
+    }) : gens;
   }
 
   function renderCustomerList() {
     var list = document.getElementById('customer-list');
     if (!list) return;
     var gens = state.units.filter(function (u) { return u.isGenerator; });
-    var q = state.customerSearch.trim().toLowerCase();
-    var shown = q ? gens.filter(function (u) {
-      return u.name.toLowerCase().indexOf(q) >= 0 || (u.setup && u.setup.site && u.setup.site.toLowerCase().indexOf(q) >= 0);
-    }) : gens;
+    var shown = shownGenerators();
 
     var online = gens.filter(function (u) { return Units.status(u) === 'online'; }).length;
     var running = gens.filter(function (u) { return Model.isRunning(u.setup, state.live[u.id]) === true; }).length;
@@ -524,7 +534,7 @@
   // ---------- report settings (saved with every generator's setup, so customers read the same) ----------
   function reportSettingsHtml() {
     var ws = Model.weekStart(state.units);
-    return '<section class="panel report-settings"><div class="phead"><h3>' + esc(t('report.title')) + '</h3></div><div class="pbody">' +
+    return '<section class="panel report-settings"><div class="phead"><h3>' + esc(t('report.settingsTitle')) + '</h3></div><div class="pbody">' +
       '<label class="inline-field"><span>' + esc(t('report.weekStart')) + '</span><select id="ws-select">' +
       [6, 0, 1].map(function (d) { return '<option value="' + d + '"' + (d === ws ? ' selected' : '') + '>' + esc(I18N.weekdayName(d)) + '</option>'; }).join('') +
       '</select></label> <button class="btn small primary" id="ws-save">' + esc(t('report.save')) + '</button>' +

@@ -45,7 +45,7 @@
     { key: 'rpm', group: 'engine', unit: 'rpm', re: [/rpm/i, /engine speed/i] },
     { key: 'oil', group: 'engine', unit: 'bar', re: [/oil.*press/i] },
     { key: 'coolant', group: 'engine', unit: '°C', re: [/coolant/i, /water temp/i, /engine temp/i] },
-    { key: 'batt', group: 'engine', unit: 'V', re: [/battery.*generator/i, /generator.*battery/i, /engine battery/i, /battery/i] },
+    { key: 'batt', group: 'engine', unit: 'V', re: [/^battery voltage$/i, /engine battery/i, /battery/i] },
     { key: 'hours', group: 'engine', unit: 'h', kind: 'counter', type: 'engine hours', re: [/engine (operating )?hours?\b/i, /run(ning)? hours?/i] },
     { key: 'alarm', group: 'engine', unit: '', re: [/alarm/i] },
     { key: 'opstate', group: 'engine', unit: '', re: [/operating state/i, /engine state/i] },
@@ -171,6 +171,13 @@
     var r = { setup: setup, np: np, roles: {}, running: isRunning(setup, values) };
     ROLES.forEach(function (role) { r.roles[role.key] = roleValue(setup, values, role.key); });
     var v = r.roles;
+
+    // Controllers often report 0 while the genset is stopped (their data link sleeps): that is "no data", not a reading.
+    if (r.running === false) ['coolant', 'batt'].forEach(function (k) { if (v[k] === 0) v[k] = null; });
+    // Modbus error values (e.g. 65531) are not readings either
+    if (v.oil != null && v.oil > 100) v.oil = null;
+    if (v.coolant != null && v.coolant > 200) v.coolant = null;
+    if (v.batt != null && v.batt > 100) v.batt = null;
 
     // Fuel level: % and litres from each other when the tank size is known
     if (v.fuelPct == null && v.fuelL != null && np.tank) v.fuelPct = v.fuelL / np.tank * 100;

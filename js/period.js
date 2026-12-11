@@ -237,7 +237,7 @@
 
   function computeRows(raw, roles, run, np, r, B) {
     var S = raw.series, rows = B.list.map(function (b) {
-      return { from: b.from, to: b.to, kwh: null, fuel: null, hours: null, starts: null, peakKw: null, peakKva: null };
+      return { from: b.from, to: b.to, kwh: null, fuel: null, hours: null, starts: null, peakKw: null, peakKva: null, peakLph: null };
     });
     function binOf(t) {
       for (var i = 0; i < rows.length; i++) if (t >= rows[i].from && t < rows[i].to) return i;
@@ -313,12 +313,13 @@
     }
     peaks(kwS, 'peakKw');
     peaks(kvaS, 'peakKva');
+    peaks(fuelS, 'peakLph');
     rows.forEach(function (x) { finish(x, np); });
     // totals = sum of the rows, so the report always adds up
-    var tot = { from: r.from, to: r.to, kwh: null, fuel: null, hours: null, starts: null, peakKw: null, peakKva: null };
+    var tot = { from: r.from, to: r.to, kwh: null, fuel: null, hours: null, starts: null, peakKw: null, peakKva: null, peakLph: null };
     rows.forEach(function (x) {
       ['kwh', 'fuel', 'hours', 'starts'].forEach(function (k) { if (x[k] != null) tot[k] = (tot[k] || 0) + x[k]; });
-      ['peakKw', 'peakKva'].forEach(function (k) { if (x[k] != null && (tot[k] == null || x[k] > tot[k])) tot[k] = x[k]; });
+      ['peakKw', 'peakKva', 'peakLph'].forEach(function (k) { if (x[k] != null && (tot[k] == null || x[k] > tot[k])) tot[k] = x[k]; });
     });
     out.total = finish(tot, np);
     return out;
@@ -330,6 +331,7 @@
     x.peakKwPct = x.peakKw != null && np.kw ? x.peakKw / np.kw * 100 : null;
     x.peakKvaPct = x.peakKva != null && np.kva ? x.peakKva / np.kva * 100 : null;
     x.lPerKwh = x.fuel != null && x.kwh > 1 ? x.fuel / x.kwh : null;
+    x.lph = x.fuel != null && x.hours > 0.05 ? x.fuel / x.hours : null; // average L/h while running
     return x;
   }
 
@@ -443,6 +445,8 @@
     out.peakKvaPct = out.peakKva != null && np.kva ? out.peakKva / np.kva * 100 : null;
     out.lPerKwh = out.fuel != null && out.kwh > 1 ? out.fuel / out.kwh : null;
     out.kwhPerL = out.fuel > 1 && out.kwh != null ? out.kwh / out.fuel : null;
+    out.lph = out.fuel != null && out.hours > 0.05 ? out.fuel / out.hours : null;
+    out.peakLph = peak(out.fuelChart);
     return out;
   }
 

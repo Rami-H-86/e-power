@@ -287,6 +287,7 @@
       tile(ctx, { label: t('period.hours'), value: r.hours, unit: 'h', dec: 1, foot: r.hoursSource === 'counter' ? t('period.fromHourMeter') : src(r.hoursSource) }) +
       tile(ctx, { label: t('period.starts'), value: r.starts, dec: 0, foot: t('period.startsFoot') }) +
       tile(ctx, { label: t('period.eff'), value: r.lPerKwh, unit: 'L/kWh', dec: 3, foot: r.kwhPerL != null ? t('period.kwhPerL', { x: fmt(r.kwhPerL, 2) }) : '' }) +
+      tile(ctx, { label: t('period.lph'), value: r.lph, unit: 'L/h', dec: 1, foot: r.peakLph != null ? t('period.peakLph', { x: fmt(r.peakLph, 1) }) : '' }) +
       tile(ctx, { label: t('period.avgLoad'), value: r.avgKw, unit: 'kW', dec: 0, foot: pctFoot(r.avgKwPct) }) +
       tile(ctx, { label: t('period.peakKw'), value: r.peakKw, unit: 'kW', dec: 0, foot: pctFoot(r.peakKwPct) }) +
       tile(ctx, { label: t('period.peakKva'), value: r.peakKva, unit: 'kVA', dec: 0, foot: pctFoot(r.peakKvaPct) }) +

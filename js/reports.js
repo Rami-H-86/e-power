@@ -73,16 +73,16 @@
     // Summary
     var rows = head.slice();
     rows.push([t('report.colSite'), t('report.colGenerator'), t('report.colRatedKw'), t('report.colRatedKva'), t('report.colKwh'), t('report.colFuel'), t('report.colHours'),
-      t('report.colStarts'), t('report.colLkwh'), t('report.colAvgKw'), t('report.colAvgPct'), t('report.colPeakKw'), t('report.colPeakKwPct'), t('report.colPeakKva'), t('report.colPeakKvaPct'), t('report.colNotes')]
+      t('report.colStarts'), t('report.colLkwh'), t('report.colLph'), t('report.colPeakLph'), t('report.colAvgKw'), t('report.colAvgPct'), t('report.colPeakKw'), t('report.colPeakKwPct'), t('report.colPeakKva'), t('report.colPeakKvaPct'), t('report.colNotes')]
       .map(function (h) { return { v: h, s: 'hdr' }; }));
     var groups = bySite(items);
     groups.forEach(function (g) {
       g.items.forEach(function (it) {
         var np = M.nameplate(it.unit.setup), x = it.res && it.res.total;
-        if (!x) { rows.push([g.site || '—', it.unit.name, num(np.kw, 0), num(np.kva, 0), null, null, null, null, null, null, null, null, null, null, null, it.error]); return; }
+        if (!x) { rows.push([g.site || '—', it.unit.name, num(np.kw, 0), num(np.kva, 0), null, null, null, null, null, null, null, null, null, null, null, null, null, it.error]); return; }
         rows.push([g.site || '—', it.unit.name, { v: num(np.kw, 0), s: 'n0' }, { v: num(np.kva, 0), s: 'n0' },
           { v: num(x.kwh, 1), s: 'n1' }, { v: num(x.fuel, 1), s: 'n1' }, { v: num(x.hours, 2), s: 'n2' }, { v: x.starts, s: 'n0' },
-          { v: num(x.lPerKwh, 3), s: 'n3' }, { v: num(x.avgKw, 1), s: 'n1' }, { v: num(x.avgKwPct, 1), s: 'n1' },
+          { v: num(x.lPerKwh, 3), s: 'n3' }, { v: num(x.lph, 1), s: 'n1' }, { v: num(x.peakLph, 1), s: 'n1' }, { v: num(x.avgKw, 1), s: 'n1' }, { v: num(x.avgKwPct, 1), s: 'n1' },
           { v: num(x.peakKw, 1), s: 'n1' }, { v: num(x.peakKwPct, 1), s: 'n1' }, { v: num(x.peakKva, 1), s: 'n1' }, { v: num(x.peakKvaPct, 1), s: 'n1' },
           sourceNote(it.res) + (it.res.count ? '' : t('period.noData'))]);
       });
@@ -98,23 +98,23 @@
         { v: num(all.kwh, 1), s: 'b1' }, { v: num(all.fuel, 1), s: 'b1' }, { v: num(all.hours, 2), s: 'b2' }, { v: all.starts, s: 'b0' }, { v: num(all.lPerKwh, 3), s: 'b3' }]);
     }
     rows.push([], [{ v: t('report.method'), s: 'sub' }]);
-    var sheets = [{ name: t('report.sheetSummary'), cols: [18, 34, 9, 9, 12, 11, 11, 8, 10, 11, 10, 10, 10, 10, 10, 40], rows: rows, freeze: 5 }];
+    var sheets = [{ name: t('report.sheetSummary'), cols: [18, 34, 9, 9, 12, 11, 11, 8, 10, 10, 10, 11, 10, 10, 10, 10, 10, 40], rows: rows, freeze: 5 }];
 
     // Day (or hour) rows per generator
     var dateStyle = hourly ? 'dt' : 'date';
     var d = [[t('report.colSite'), t('report.colGenerator'), hourly ? t('report.colHour') : t('report.colDate'), t('report.colKwh'), t('report.colFuel'), t('report.colHours'),
-      t('report.colStarts'), t('report.colLkwh'), t('report.colAvgKw'), t('report.colPeakKw'), t('report.colPeakKva')].map(function (h) { return { v: h, s: 'hdr' }; })];
+      t('report.colStarts'), t('report.colLkwh'), t('report.colLph'), t('report.colPeakLph'), t('report.colAvgKw'), t('report.colPeakKw'), t('report.colPeakKva')].map(function (h) { return { v: h, s: 'hdr' }; })];
     groups.forEach(function (g) {
       g.items.forEach(function (it) {
         if (!it.res) return;
         it.res.rows.forEach(function (r) {
           d.push([g.site || '—', it.unit.name, { v: new Date(r.from * 1000), s: dateStyle }, { v: num(r.kwh, 1), s: 'n1' }, { v: num(r.fuel, 1), s: 'n1' },
-            { v: num(r.hours, 2), s: 'n2' }, { v: r.starts, s: 'n0' }, { v: num(r.lPerKwh, 3), s: 'n3' }, { v: num(r.avgKw, 1), s: 'n1' },
+            { v: num(r.hours, 2), s: 'n2' }, { v: r.starts, s: 'n0' }, { v: num(r.lPerKwh, 3), s: 'n3' }, { v: num(r.lph, 1), s: 'n1' }, { v: num(r.peakLph, 1), s: 'n1' }, { v: num(r.avgKw, 1), s: 'n1' },
             { v: num(r.peakKw, 1), s: 'n1' }, { v: num(r.peakKva, 1), s: 'n1' }]);
         });
       });
     });
-    sheets.push({ name: hourly ? t('report.sheetHourly') : t('report.sheetDaily'), cols: [18, 34, hourly ? 17 : 12, 11, 11, 11, 8, 10, 11, 10, 10], rows: d, freeze: 1, filter: { row: 0, cols: 11 } });
+    sheets.push({ name: hourly ? t('report.sheetHourly') : t('report.sheetDaily'), cols: [18, 34, hourly ? 17 : 12, 11, 11, 11, 8, 10, 10, 10, 11, 10, 10], rows: d, freeze: 1, filter: { row: 0, cols: 13 } });
 
     // Site rows, for sites with several generators
     var multi = groups.filter(function (g) { return g.site && g.items.length > 1; });
@@ -235,8 +235,8 @@
     groups.forEach(function (g) {
       g.items.forEach(function (it) {
         var x = it.res && it.res.total;
-        if (!x) { body.push([g.site || '—', it.unit.name, { content: it.error, colSpan: 8, styles: { textColor: MUTED } }]); return; }
-        body.push([g.site || '—', it.unit.name, fmt(x.kwh, 0), fmt(x.fuel, 0), fmt(x.hours, 1), fmt(x.starts, 0), fmt(x.lPerKwh, 3),
+        if (!x) { body.push([g.site || '—', it.unit.name, { content: it.error, colSpan: 9, styles: { textColor: MUTED } }]); return; }
+        body.push([g.site || '—', it.unit.name, fmt(x.kwh, 0), fmt(x.fuel, 0), fmt(x.hours, 1), fmt(x.starts, 0), fmt(x.lPerKwh, 3), fmt(x.lph, 1),
           x.avgKw != null ? fmt(x.avgKw, 0) + ' (' + fmt(x.avgKwPct, 0) + '%)' : '—',
           x.peakKw != null ? fmt(x.peakKw, 0) + ' (' + fmt(x.peakKwPct, 0) + '%)' : '—',
           x.peakKva != null ? fmt(x.peakKva, 0) + ' (' + fmt(x.peakKvaPct, 0) + '%)' : '—']);
@@ -246,20 +246,20 @@
         body.push([{ content: (g.site || '—') + ' · ' + t('report.siteTotal'), colSpan: 2, styles: { fontStyle: 'bold', fillColor: [246, 248, 250] } },
           { content: fmt(st.kwh, 0), styles: { fontStyle: 'bold', fillColor: [246, 248, 250] } }, { content: fmt(st.fuel, 0), styles: { fontStyle: 'bold', fillColor: [246, 248, 250] } },
           { content: fmt(st.hours, 1), styles: { fontStyle: 'bold', fillColor: [246, 248, 250] } }, { content: fmt(st.starts, 0), styles: { fontStyle: 'bold', fillColor: [246, 248, 250] } },
-          { content: fmt(st.lPerKwh, 3), styles: { fontStyle: 'bold', fillColor: [246, 248, 250] } }, { content: '', colSpan: 3, styles: { fillColor: [246, 248, 250] } }]);
+          { content: fmt(st.lPerKwh, 3), styles: { fontStyle: 'bold', fillColor: [246, 248, 250] } }, { content: '', colSpan: 4, styles: { fillColor: [246, 248, 250] } }]);
       }
     });
     var foot = null;
     if (items.length > 1) {
       var all = addUp(items.filter(function (it) { return it.res; }).map(function (it) { return it.res.total; }));
-      foot = [[{ content: t('report.allTotal'), colSpan: 2 }, fmt(all.kwh, 0), fmt(all.fuel, 0), fmt(all.hours, 1), fmt(all.starts, 0), fmt(all.lPerKwh, 3), '', '', '']];
+      foot = [[{ content: t('report.allTotal'), colSpan: 2 }, fmt(all.kwh, 0), fmt(all.fuel, 0), fmt(all.hours, 1), fmt(all.starts, 0), fmt(all.lPerKwh, 3), '', '', '', '']];
     }
     doc.autoTable(Object.assign({}, tableStyle, {
       startY: 26,
       head: [[t('report.colSite'), t('report.colGenerator'), t('report.colKwh'), t('report.colFuel'), t('report.colHours'), t('report.colStarts'), t('report.colLkwh'),
-        t('report.colAvgLoad'), t('report.colPeakKw'), t('report.colPeakKva')]],
+        t('report.colLph'), t('report.colAvgLoad'), t('report.colPeakKw'), t('report.colPeakKva')]],
       body: body, foot: foot, showFoot: 'lastPage', didParseCell: alignFrom(2),
-      columnStyles: { 0: { cellWidth: 38 }, 1: { cellWidth: 62 }, 2: right, 3: right, 4: right, 5: right, 6: right, 7: right, 8: right, 9: right }
+      columnStyles: { 0: { cellWidth: 34 }, 1: { cellWidth: 56 }, 2: right, 3: right, 4: right, 5: right, 6: right, 7: right, 8: right, 9: right, 10: right }
     }));
     var y = doc.lastAutoTable.finalY + 6;
     doc.setFontSize(7.5); doc.setTextColor.apply(doc, MUTED);
@@ -278,10 +278,10 @@
         doc.text(plate, L, 30);
         // key figures
         var figs = [[t('period.energy'), fmt(x.kwh, 0) + ' kWh'], [t('period.fuel'), fmt(x.fuel, 0) + ' L'], [t('period.hours'), fmt(x.hours, 1) + ' h'],
-          [t('period.starts'), fmt(x.starts, 0)], [t('period.eff'), fmt(x.lPerKwh, 3) + ' L/kWh'],
+          [t('period.starts'), fmt(x.starts, 0)], [t('period.eff'), fmt(x.lPerKwh, 3) + ' L/kWh'], [t('report.colLph'), fmt(x.lph, 1) + ' L/h'],
           [t('report.colAvgLoad'), x.avgKw != null ? fmt(x.avgKw, 0) + ' kW (' + fmt(x.avgKwPct, 0) + '%)' : '—'],
           [t('report.colPeakKw'), x.peakKw != null ? fmt(x.peakKw, 0) + ' kW (' + fmt(x.peakKwPct, 0) + '%)' : '—']];
-        var bw = (R - L - 6 * 2) / 7;
+        var bw = (R - L - (figs.length - 1) * 2) / figs.length;
         figs.forEach(function (f, i) {
           var bx = L + i * (bw + 2);
           doc.setDrawColor.apply(doc, LINE); doc.setLineWidth(0.2); doc.roundedRect(bx, 33, bw, 14, 1.2, 1.2);
@@ -293,16 +293,16 @@
         pdfChart(doc, L + cw + 4, 50, cw, 58, t('period.chartFuel'), res.fuelChart, res.from, res.to, null, '');
         var note = sourceNote(res);
         var rowsBody = res.rows.map(function (r) {
-          return [rowLabel(r, res.hourly), fmt(r.kwh, 1), fmt(r.fuel, 1), fmt(r.hours, 2), fmt(r.starts, 0), fmt(r.lPerKwh, 3), fmt(r.avgKw, 0), fmt(r.peakKw, 0), fmt(r.peakKva, 0)];
+          return [rowLabel(r, res.hourly), fmt(r.kwh, 1), fmt(r.fuel, 1), fmt(r.hours, 2), fmt(r.starts, 0), fmt(r.lPerKwh, 3), fmt(r.lph, 1), fmt(r.peakLph, 1), fmt(r.avgKw, 0), fmt(r.peakKw, 0), fmt(r.peakKva, 0)];
         });
         doc.autoTable(Object.assign({}, tableStyle, {
           startY: 112,
           head: [[res.hourly ? t('report.colHour') : t('report.colDate'), t('report.colKwh'), t('report.colFuel'), t('report.colHours'), t('report.colStarts'),
-            t('report.colLkwh'), t('report.colAvgKw'), t('report.colPeakKw'), t('report.colPeakKva')]],
+            t('report.colLkwh'), t('report.colLph'), t('report.colPeakLph'), t('report.colAvgKw'), t('report.colPeakKw'), t('report.colPeakKva')]],
           body: rowsBody,
-          foot: [[t('report.total'), fmt(x.kwh, 1), fmt(x.fuel, 1), fmt(x.hours, 2), fmt(x.starts, 0), fmt(x.lPerKwh, 3), fmt(x.avgKw, 0), fmt(x.peakKw, 0), fmt(x.peakKva, 0)]],
+          foot: [[t('report.total'), fmt(x.kwh, 1), fmt(x.fuel, 1), fmt(x.hours, 2), fmt(x.starts, 0), fmt(x.lPerKwh, 3), fmt(x.lph, 1), fmt(x.peakLph, 1), fmt(x.avgKw, 0), fmt(x.peakKw, 0), fmt(x.peakKva, 0)]],
           showFoot: 'lastPage', didParseCell: alignFrom(1),
-          columnStyles: { 0: { cellWidth: 40 }, 1: right, 2: right, 3: right, 4: right, 5: right, 6: right, 7: right, 8: right }
+          columnStyles: { 0: { cellWidth: 36 }, 1: right, 2: right, 3: right, 4: right, 5: right, 6: right, 7: right, 8: right, 9: right, 10: right }
         }));
         if (note) {
           var ny = doc.lastAutoTable.finalY + 5;

@@ -50,13 +50,19 @@ Next to the period picker there are **Excel** and **PDF** buttons ("Download rep
 
 | | Excel | PDF |
 |---|---|---|
-| Summary | Sheet "Summary": one row per generator with rated kW/kVA, kWh, fuel, running hours, starts, L/kWh, average and peak load (kW and %), site totals and a total for all generators | Page 1: the same summary |
+| Summary | Sheet "Summary": one row per generator with rated kW/kVA, kWh, fuel, running hours, starts, L/kWh, average and peak L/h, average and peak load (kW and %), site totals and a total for all generators | Page 1: the same summary |
 | Day by day | Sheet "Daily": one row per generator per day (real dates, ready for filters and pivot tables) | One page per generator: key figures, load and fuel-consumption charts, and the daily table with totals |
 | Sites | Sheet "Site daily" for sites with several generators | One page per site with daily site totals |
 
 When the period is one day (Today, Yesterday, or one custom day), rows are **per hour** instead of per day.
 
+**Average L/h** = fuel used ÷ running hours. **Peak L/h** = the highest fuel rate reading.
+
 The company name at the top comes from `REPORT_COMPANY` in `js/config.js`. Report files are made in the browser: nothing is sent anywhere. The PDF library (jsPDF, in `js/lib/`) loads only when someone downloads a PDF.
+
+## Publishing an update
+
+In `index.html`, raise the `?v=` number on every script and stylesheet link (for example `?v=2d0` → `?v=2d1`) each time you publish. GitHub Pages lets browsers keep files for about 10 minutes; the new number makes them load the new files together.
 
 ## Files
 

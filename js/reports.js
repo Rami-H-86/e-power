@@ -65,7 +65,7 @@
   function buildExcel(info, items) {
     var hourly = items.some(function (it) { return it.res && it.res.hourly; });
     var head = [
-      [{ v: CONFIG.REPORT_COMPANY, s: 'title' }],
+      [{ v: info.company || t('report.title'), s: 'title' }],
       [{ v: t('report.title') + ' · ' + info.periodLabel + ': ' + info.rangeText, s: 'bold' }],
       [{ v: t('report.generated', { time: info.generated, user: info.user }), s: 'sub' }],
       []
@@ -128,7 +128,7 @@
       });
       sheets.push({ name: hourly ? t('report.sheetSiteHourly') : t('report.sheetSiteDaily'), cols: [22, hourly ? 17 : 12, 11, 11, 11, 8, 10], rows: s, freeze: 1, filter: { row: 0, cols: 7 } });
     }
-    return Xlsx.build(sheets, { title: t('report.title') + ' ' + info.rangeText, author: CONFIG.REPORT_COMPANY });
+    return Xlsx.build(sheets, { title: t('report.title') + ' ' + info.rangeText, author: info.company || 'E-POWER' });
   }
 
   // ---------- PDF ----------
@@ -209,7 +209,7 @@
     var hourly = items.some(function (it) { return it.res && it.res.hourly; });
     function header() {
       doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor.apply(doc, INK);
-      doc.text(CONFIG.REPORT_COMPANY, L, 14);
+      doc.text(info.company || t('report.title'), L, 14);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor.apply(doc, MUTED);
       doc.text(t('report.title') + ' · ' + info.periodLabel + ': ' + info.rangeText, R, 14, { align: 'right' });
       doc.setDrawColor.apply(doc, LINE); doc.setLineWidth(0.3); doc.line(L, 17, R, 17);
@@ -387,7 +387,8 @@
       periodLabel: opts.periodLabel,
       rangeText: I18N.rangeText(opts.range.from, opts.range.to),
       generated: new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date()),
-      user: opts.user || ''
+      user: opts.user || '',
+      company: opts.company || ''
     };
     var chain = items.reduce(function (p, it) { return p.then(function () { return step(it); }); }, Promise.resolve());
     return chain.then(function () {

@@ -197,7 +197,9 @@
       'report.saved': 'Saved to {n} generators',
       'report.savedNone': 'Set up a generator first. The setting is saved with the generators’ setups.',
       'report.failed': 'Saved to {ok} of {n} generators. Try again for the rest.',
-      'report.hint': 'Used for the “This week” period on every generator page and site total.',
+      'report.hint': 'Saved with this account’s generators: “This week” on every page, and the company name at the top of Excel and PDF reports.',
+      'report.company': 'Company name on reports',
+      'report.companyPh': 'e.g. AL BAWANI COMPANY',
 
       'detail.updated': 'Updated {time}',
       'detail.notReported': 'Not reported',

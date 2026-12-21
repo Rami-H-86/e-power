@@ -86,6 +86,7 @@
       s.run = o.run && Array.isArray(o.run.s) ? o.run : null;
       s.m = o.m && typeof o.m === 'object' ? o.m : {};
       if (isDay(o.ws)) s.ws = o.ws;
+      if (typeof o.co === 'string' && o.co.trim()) s.co = o.co.trim().slice(0, 80);
       return s;
     } catch (e) {
       return null;
@@ -106,6 +107,7 @@
     var out = { v: 1, np: np, m: m };
     if (s.site) out.site = s.site.trim();
     if (isDay(s.ws)) out.ws = s.ws;
+    if (s.co && String(s.co).trim()) out.co = String(s.co).trim().slice(0, 80);
     if (s.run && s.run.s && s.run.s.length) out.run = { s: [Number(s.run.s[0])], op: s.run.op === '=' ? '=' : '>', x: num(s.run.x) || 0 };
     return JSON.stringify(out);
   }
@@ -338,10 +340,19 @@
     return isDay(d) ? d : 1;
   }
 
+  /** Company name printed on reports, saved with the generators' setups (Configuration → Report settings). */
+  function reportCompany(units) {
+    for (var i = 0; i < (units || []).length; i++) {
+      var s = units[i].setup;
+      if (s && s.co) return s.co;
+    }
+    return (window.EPOWER_CONFIG && window.EPOWER_CONFIG.REPORT_COMPANY) || '';
+  }
+
   window.Model = {
     ROLES: ROLES, ROLE: ROLE, GROUPS: GROUPS, NAMEPLATE_FIELDS: NAMEPLATE_FIELDS, INVALID: INVALID,
     emptySetup: emptySetup, parseSetup: parseSetup, serializeSetup: serializeSetup,
     nameplate: nameplate, snapshot: snapshot, level: level, rangeText: rangeText,
-    suggest: suggest, siteTotals: siteTotals, weekStart: weekStart, sensorValue: sensorValue, isRunning: isRunning
+    suggest: suggest, siteTotals: siteTotals, weekStart: weekStart, reportCompany: reportCompany, sensorValue: sensorValue, isRunning: isRunning
   };
 })();

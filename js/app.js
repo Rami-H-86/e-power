@@ -554,13 +554,16 @@
     return '<section class="panel report-settings"><div class="phead"><h3>' + esc(t('report.settingsTitle')) + '</h3></div><div class="pbody">' +
       '<label class="inline-field"><span>' + esc(t('report.weekStart')) + '</span><select id="ws-select">' +
       [6, 0, 1].map(function (d) { return '<option value="' + d + '"' + (d === ws ? ' selected' : '') + '>' + esc(I18N.weekdayName(d)) + '</option>'; }).join('') +
-      '</select></label> <button class="btn small primary" id="ws-save">' + esc(t('report.save')) + '</button>' +
+      '</select></label>' +
+      '<label class="inline-field"><span>' + esc(t('report.company')) + '</span><input id="co-input" type="text" maxlength="80" value="' + esc(Model.reportCompany(state.units)) + '" placeholder="' + esc(t('report.companyPh')) + '"></label> ' +
+      '<button class="btn small primary" id="ws-save">' + esc(t('report.save')) + '</button>' +
       '<p class="hint">' + esc(t('report.hint')) + '</p><p class="hint" id="ws-result" role="status"></p></div></section>';
   }
 
   function saveWeekStart() {
     var btn = document.getElementById('ws-save');
     var ws = Number(document.getElementById('ws-select').value);
+    var co = document.getElementById('co-input').value.trim().slice(0, 80);
     var out = document.getElementById('ws-result');
     var targets = state.units.filter(function (u) { return u.isGenerator && u.setup && u.canEditFields; });
     if (!targets.length) { out.textContent = t('report.savedNone'); return; }
@@ -570,6 +573,7 @@
       return p.then(function () {
         var next = JSON.parse(JSON.stringify(u.setup));
         next.ws = ws;
+        if (co) next.co = co; else delete next.co;
         return Units.saveSetup(api, u, next).then(function () { ok++; }, function (e) { if (e && e.kind === 'session') throw e; });
       });
     }, Promise.resolve()).then(function () {

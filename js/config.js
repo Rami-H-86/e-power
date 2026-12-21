@@ -37,7 +37,8 @@ window.EPOWER_CONFIG = {
   DETAIL_REFRESH_SECONDS: 30,
 
   // Name printed at the top of downloaded reports (Excel and PDF).
-  REPORT_COMPANY: 'AL BAWANI COMPANY',
+  // Each account sets its own name in Configuration → Report settings; this is only used until it does ('' = none).
+  REPORT_COMPANY: '',
 
   // First day of "This week" until the owner chooses one in Configuration → Report settings.
   // 0 = Sunday, 1 = Monday, 6 = Saturday.
@@ -46,7 +47,7 @@ window.EPOWER_CONFIG = {
   // Optional: Wialon user names allowed to open the Configuration page.
   // Leave empty to show it to any user who can manage custom fields on a unit.
   // Example: ['epower_admin', 'support']
-  ADMIN_USERS: ['ALBAWANI'],
+  ADMIN_USERS: ['ALBAWANI', 'UNIMAC'],
 
   // Status colours in the unit lists.
   ONLINE_MINUTES: 10,   // last data newer than this = Online

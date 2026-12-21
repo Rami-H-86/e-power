@@ -249,7 +249,7 @@
         var units = getUnits().filter(function (u) { return u.isGenerator; });
         window.Reports.run({
           api: ctx.api, units: units, range: currentRange(state), format: b.dataset.rep,
-          periodLabel: t('period.' + p.key), user: state.user && state.user.name,
+          periodLabel: t('period.' + p.key), user: state.user && state.user.name, company: M.reportCompany(state.units),
           fileLabel: typeof fileLabel === 'function' ? fileLabel(units) : fileLabel,
           onError: function (e) { if (e && e.kind === 'session') ctx.showError(e); else ctx.toast(t('report.failedFile') + (e && e.message ? ': ' + e.message : '')); }
         });
@@ -683,6 +683,7 @@
     function save(btn) {
       var s = readForm();
       s.ws = M.weekStart(state.units);
+      var co = M.reportCompany(state.units); if (co) s.co = co;
       btn.disabled = true;
       return window.Units.saveSetup(ctx.api, u, s).then(function () {
         clearPeriod(state);
@@ -720,6 +721,7 @@
               else next.m[k] = [ids, src.m[k][1]];
             });
             next.ws = M.weekStart(state.units);
+            if (M.reportCompany(state.units)) next.co = M.reportCompany(state.units);
             next.run = null;
             if (src.run) {
               var rid = mapId(src.run.s[0]);

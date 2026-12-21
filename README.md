@@ -58,7 +58,7 @@ When the period is one day (Today, Yesterday, or one custom day), rows are **per
 
 **Average L/h** = fuel used ÷ running hours. **Peak L/h** = the highest fuel rate reading.
 
-The company name at the top comes from `REPORT_COMPANY` in `js/config.js`. Report files are made in the browser: nothing is sent anywhere. The PDF library (jsPDF, in `js/lib/`) loads only when someone downloads a PDF.
+The company name at the top is set per account in **Configuration → Report settings** (saved with that account's generators). `REPORT_COMPANY` in `js/config.js` is only a fallback until it's set. Report files are made in the browser: nothing is sent anywhere. The PDF library (jsPDF, in `js/lib/`) loads only when someone downloads a PDF.
 
 ## Publishing an update
 
@@ -141,11 +141,11 @@ Don't give customers *Manage custom fields*. If you do, they'll see the Configur
 | Setting | What it does | Default |
 |---|---|---|
 | `GENERATOR_FIELD_NAME` / `GENERATOR_FIELD_VALUE` | The custom field that marks a generator. Matched without regard to capitals or extra spaces. | `E-POWER` / `Generator` |
-| `ADMIN_USERS` | User names allowed to open Configuration. Leave empty to allow anyone with Manage custom fields. | ALBAWANI |
+| `ADMIN_USERS` | User names allowed to open Configuration (each customer account's main team user). Leave empty to allow anyone with Manage custom fields. | ALBAWANI, UNIMAC |
 | `SETUP_PROPERTY` | Hidden custom property that stores each generator's setup. | `epower_setup` |
 | `DEFAULT_NAMEPLATE` | Values filled into a new generator's nameplate. | 450 kVA, 360 kW, 60 Hz, 400 V, 24 V, 250 h |
 | `DETAIL_REFRESH_SECONDS` | How often an open generator page refreshes. | 30 |
-| `REPORT_COMPANY` | Name printed at the top of Excel and PDF reports. | AL BAWANI COMPANY |
+| `REPORT_COMPANY` | Fallback report heading for accounts that haven't set one in Configuration → Report settings. | (empty) |
 | `WEEK_START` | First day of "This week" until it's chosen in Configuration → Report settings. 0 = Sunday, 1 = Monday, 6 = Saturday. | 1 |
 | `ONLINE_MINUTES` / `OFFLINE_HOURS` | Status colours: last data newer than ONLINE_MINUTES is Online, older than OFFLINE_HOURS is Offline, anything between is Delayed. | 10 / 24 |
 | `REFRESH_SECONDS` | Reload the list in the background. 0 turns it off. | 60 |

@@ -484,3 +484,9 @@ table.phase td:first-child { color: var(--ink-2); font-weight: 500; }
 @media (max-width: 720px) {
   .pdown { flex-basis: 100%; }
 }
+
+/* why no generators (diagnostics) */
+.empty .why { margin-top: 16px; text-align: start; font-size: 13.5px; color: var(--ink-2); max-width: 640px; margin-inline: auto; }
+.empty .why summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+.empty .why ul { margin: 8px 0; padding-inline-start: 18px; }
+.empty .why li { margin: 3px 0; overflow-wrap: anywhere; }

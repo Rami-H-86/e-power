@@ -490,3 +490,6 @@ table.phase td:first-child { color: var(--ink-2); font-weight: 500; }
 .empty .why summary { cursor: pointer; color: var(--ink); font-weight: 600; }
 .empty .why ul { margin: 8px 0; padding-inline-start: 18px; }
 .empty .why li { margin: 3px 0; overflow-wrap: anywhere; }
+.report-settings .pbody { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.report-settings .pbody .hint { flex-basis: 100%; margin: 0; }
+.inline-field input[type="text"] { font: inherit; font-size: 14px; padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--radius-s); width: 18em; max-width: 100%; }

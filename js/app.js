@@ -459,6 +459,22 @@
     }) : gens;
   }
 
+  /** Why no generator shows: details for the service provider, unit by unit. */
+  function whyEmptyHtml() {
+    var units = state.units;
+    var rows = units.slice(0, 30).map(function (u) {
+      var why = !u.canViewFields ? t('why.noRight')
+        : u.genFieldValue != null ? t('why.otherValue', { v: u.genFieldValue, want: CONFIG.GENERATOR_FIELD_VALUE })
+        : u.fieldCount ? t('why.noField', { name: CONFIG.GENERATOR_FIELD_NAME, n: u.fieldCount })
+        : t('why.noFields', { name: CONFIG.GENERATOR_FIELD_NAME });
+      return '<li><strong>' + esc(u.name) + '</strong> · ' + esc(why) + '</li>';
+    }).join('');
+    return '<details class="why"><summary>' + esc(t('why.title')) + '</summary>' +
+      '<p>' + esc(t('why.user', { user: (state.user && state.user.name) || '', n: units.length })) + '</p>' +
+      (units.length ? '<ul>' + rows + '</ul>' + (units.length > 30 ? '<p>' + esc(t('why.more', { n: units.length - 30 })) + '</p>' : '') : '<p>' + esc(t('why.noUnits')) + '</p>') +
+      '<p class="hint">' + esc(t('why.hint', { name: CONFIG.GENERATOR_FIELD_NAME, v: CONFIG.GENERATOR_FIELD_VALUE })) + '</p></details>';
+  }
+
   function renderCustomerList() {
     var list = document.getElementById('customer-list');
     if (!list) return;
@@ -477,7 +493,8 @@
       var cannotRead = state.units.length && !state.units.some(function (u) { return u.canViewFields; });
       var msg = cannotRead ? t('customer.noFieldsRight') : (state.isOwner ? t('customer.emptyOwner') : t('customer.emptyClient'));
       list.innerHTML = '<div class="empty"><p>' + esc(msg) + '</p>' +
-        (state.isOwner && !cannotRead ? '<button class="btn primary" data-goto="config">' + esc(t('nav.config')) + '</button>' : '') + '</div>';
+        (state.isOwner && !cannotRead ? '<button class="btn primary" data-goto="config">' + esc(t('nav.config')) + '</button>' : '') +
+        whyEmptyHtml() + '</div>';
       var g = list.querySelector('[data-goto]');
       if (g) g.addEventListener('click', function () { goTo('config'); });
       return;

@@ -34,11 +34,13 @@
   }
 
   function norm(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+  /** Letters and digits only: "E-POWER", "E POWER", "E–POWER" and "epower" all match. */
+  function loose(s) { return norm(s).replace(/[^a-z0-9\u0600-\u06ff]+/g, ''); }
 
   function findGeneratorField(fields) {
-    var want = norm(CONFIG.GENERATOR_FIELD_NAME);
+    var want = loose(CONFIG.GENERATOR_FIELD_NAME);
     for (var i = 0; i < fields.length; i++) {
-      if (norm(fields[i].n) === want) return fields[i];
+      if (loose(fields[i].n) === want) return fields[i];
     }
     return null;
   }
@@ -64,7 +66,8 @@
       canEditFields: hasRight(item.uacl, RIGHT.MANAGE_CUSTOM_FIELDS),
       genFieldId: field ? field.id : null,
       genFieldValue: field ? field.v : null,
-      isGenerator: !!field && norm(field.v) === norm(CONFIG.GENERATOR_FIELD_VALUE),
+      isGenerator: !!field && loose(field.v) === loose(CONFIG.GENERATOR_FIELD_VALUE),
+      fieldCount: fields.length,
       setup: prp[CONFIG.SETUP_PROPERTY] ? window.Model.parseSetup(prp[CONFIG.SETUP_PROPERTY]) : null,
       lastTime: lastTime
     };
